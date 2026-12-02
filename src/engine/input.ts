@@ -4,6 +4,11 @@ export interface PointerHandlers {
   /** Pointer moved; `null` when it is outside the canvas. */
   onMove(point: Point | null): void;
   onPress(point: Point): void;
+  /**
+   * Pointer released over the canvas. Starting audio is only allowed from certain events,
+   * and on touch screens some browsers accept the release but not the press.
+   */
+  onRelease(point: Point): void;
 }
 
 /**
@@ -48,12 +53,24 @@ export function attachPointerInput(canvas: HTMLCanvasElement, handlers: PointerH
     }
   };
 
+  const release = (event: PointerEvent): void => {
+    if (event.button !== 0) {
+      return;
+    }
+    const point = toInternalPoint(event.clientX, event.clientY, canvas);
+    if (point) {
+      handlers.onRelease(point);
+    }
+  };
+
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerleave", leave);
   canvas.addEventListener("pointerdown", press);
+  canvas.addEventListener("pointerup", release);
   return () => {
     canvas.removeEventListener("pointermove", move);
     canvas.removeEventListener("pointerleave", leave);
     canvas.removeEventListener("pointerdown", press);
+    canvas.removeEventListener("pointerup", release);
   };
 }

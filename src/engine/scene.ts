@@ -1,12 +1,12 @@
 import { loadPixelImage, loadSceneMeta } from "./assets";
 import type { FrameBuffer, PixelImage } from "./framebuffer";
+import { containsPoint } from "./geometry";
 import { Palette } from "./palette";
 import { createToggleLayer } from "./toggleLayer";
 import type {
   Hotspot,
   LayerSpec,
   Point,
-  Rect,
   SceneControls,
   SceneDefinition,
   SceneMeta,
@@ -74,7 +74,7 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
   };
 
   const hotspotAt = (point: Point): Hotspot | undefined =>
-    setup.hotspots.findLast((hotspot) => contains(hotspot.area, point));
+    setup.hotspots.findLast((hotspot) => containsPoint(hotspot.area, point));
 
   return {
     definition,
@@ -93,10 +93,6 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
       hotspotAt(point)?.onClick(point, controls);
     },
   };
-}
-
-function contains(area: Rect, point: Point): boolean {
-  return point.x >= area.x && point.x < area.x + area.w && point.y >= area.y && point.y < area.y + area.h;
 }
 
 async function createLayer(

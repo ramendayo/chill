@@ -105,6 +105,14 @@ export interface SceneSounds {
   /** Overall level of the scene's mix (0..1). Sources are balanced against each other. */
   readonly volume: number;
   readonly sources: readonly Sound[];
+  /** The small speaker that switches sound on and off (see engine/soundButton.ts). */
+  readonly button: {
+    /** Top-left corner of the 9x7 speaker. */
+    readonly position: Point;
+    readonly color: PaletteIndex;
+    /** Shown while sound is off; pick something darker so it stays out of the way. */
+    readonly mutedColor: PaletteIndex;
+  };
 }
 
 export interface SceneSetup {
