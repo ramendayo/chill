@@ -41,6 +41,11 @@ export class Palette {
   contains(packedColor: number): boolean {
     return this.indexByPacked.has(packedColor);
   }
+
+  /** Palette index of a packed colour, or `undefined` if it is not in the palette. */
+  indexOf(packedColor: number): PaletteIndex | undefined {
+    return this.indexByPacked.get(packedColor);
+  }
 }
 
 function parseHexColor(hex: string): number {

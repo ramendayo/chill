@@ -44,6 +44,17 @@ export class FrameBuffer {
     this.pixels[y * this.width + x] = this.palette.color(index);
   }
 
+  /**
+   * Palette index currently at a pixel, or `undefined` outside the buffer. Lets effects
+   * react to what is behind them, e.g. condensation only shows against the sky.
+   */
+  indexAt(x: number, y: number): PaletteIndex | undefined {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
+      return undefined;
+    }
+    return this.palette.indexOf(this.pixels[y * this.width + x]!);
+  }
+
   /** Copies the opaque pixels of a full-frame image on top of the buffer. */
   drawImage(image: PixelImage): void {
     if (image.width !== this.width || image.height !== this.height) {

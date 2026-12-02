@@ -1,5 +1,6 @@
 import { requireRect } from "../../engine/assets";
-import type { SceneDefinition } from "../../engine/types";
+import type { Point, SceneDefinition } from "../../engine/types";
+import { createDroplets } from "../../effects/droplets";
 import { createRain } from "../../effects/rain";
 import { createWindowLights } from "../../effects/windowLights";
 import { readRainyWindowMeta } from "./meta";
@@ -37,17 +38,42 @@ export const rainyWindow: SceneDefinition = {
       seed: 7,
     });
 
+    // scene.py render_frame: 14 droplets that cling or slide (0 / 0.5 / 1 px per frame),
+    // trails of up to 6 px, and 60 condensation dots, all only visible against the sky.
+    const droplets = createDroplets({
+      panes: scene.panes,
+      condensationArea: scene.glass,
+      ambientCount: 14,
+      ambientSlideSpeeds: [0, 0, 0.5 / SCENE_PY_FRAME_SECONDS, 0.5 / SCENE_PY_FRAME_SECONDS, 1 / SCENE_PY_FRAME_SECONDS],
+      maxTrailLength: 6,
+      condensationCount: 60,
+      showsOver: new Set([5, 6]),
+      colors: { body: 8, highlight: 9, rim: 7, trail: 7, condensation: 7 },
+      // Clicked droplets: gather for a moment, then run down a little faster than the
+      // quickest ambient droplet so the reaction is easy to notice.
+      spawned: { poolSeconds: 1.2, slideSpeed: 1.2 / SCENE_PY_FRAME_SECONDS, maxCount: 40 },
+      seed: 11,
+    });
+
     return {
-      // Back to front. Droplets, steam and plant leaves are added between these
-      // as their effects are implemented.
+      // Back to front. Steam and plant leaves are added on top as their effects are implemented.
       layers: [
         { kind: "image", src: "outside.png" },
         { kind: "effect", effect: windowLights },
         { kind: "effect", effect: rain },
+        { kind: "effect", effect: droplets },
         { kind: "image", src: "room.png" },
         { kind: "toggle", id: "lamp", on: "glow_on.png", off: "glow_off.png", initiallyOn: true },
       ],
       hotspots: [
+        // One per pane, so the mullions between them do not react.
+        ...scene.panes.map((pane, index) => ({
+          id: `glass-${index}`,
+          area: pane,
+          onClick: (point: Point) => {
+            droplets.spawnAt(point);
+          },
+        })),
         {
           id: "lamp",
           area: requireRect(meta, "lamp"),
