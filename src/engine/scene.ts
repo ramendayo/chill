@@ -1,6 +1,7 @@
 import { loadPixelImage, loadSceneMeta } from "./assets";
 import type { FrameBuffer, PixelImage } from "./framebuffer";
 import { Palette } from "./palette";
+import { createToggleLayer } from "./toggleLayer";
 import type { Hotspot, LayerSpec, Point, Rect, SceneControls, SceneDefinition, SceneMeta, ToggleControl } from "./types";
 
 /** A layer instance created from a `LayerSpec`. */
@@ -97,16 +98,14 @@ async function createLayer(
     }
     case "toggle": {
       const [on, off] = await Promise.all([image(spec.on), image(spec.off)]);
-      let isOn = spec.initiallyOn;
-      registerToggle(spec.id, {
-        get isOn() {
-          return isOn;
-        },
-        set(value) {
-          isOn = value;
-        },
+      const layer = createToggleLayer({
+        on,
+        off,
+        initiallyOn: spec.initiallyOn,
+        transitionSeconds: spec.transitionSeconds,
       });
-      return { update: () => {}, draw: (frame) => frame.drawImage(isOn ? on : off) };
+      registerToggle(spec.id, layer.control);
+      return layer;
     }
     case "effect":
       return spec.effect;

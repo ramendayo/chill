@@ -52,6 +52,8 @@ export type LayerSpec =
       readonly on: string;
       readonly off: string;
       readonly initiallyOn: boolean;
+      /** Seconds for a full switch, shown as a Bayer-dithered changeover; 0 is instant. */
+      readonly transitionSeconds: number;
     }
   | {
       /** An effect instance created by the scene's setup (see src/effects/). */
