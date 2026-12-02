@@ -85,10 +85,34 @@ export interface Hotspot {
 }
 
 /** What it takes to show the scene once its meta data has been loaded. */
+/**
+ * A source of sound in the scene (see src/sounds/).
+ *
+ * Takes a `BaseAudioContext` so the same code runs in a live `AudioContext` and in an
+ * `OfflineAudioContext`, which is how levels are checked without listening.
+ */
+export interface Sound {
+  /** Builds this sound's nodes into `output`. Called once, when sound is first switched on. */
+  connect(context: BaseAudioContext, output: AudioNode): void;
+  /**
+   * Called every fixed step while sound is playing. `audioTime` is the context's current
+   * time; sounds schedule their upcoming events (drops, swells) a little ahead of it.
+   */
+  update(stepSeconds: number, audioTime: number): void;
+}
+
+export interface SceneSounds {
+  /** Overall level of the scene's mix (0..1). Sources are balanced against each other. */
+  readonly volume: number;
+  readonly sources: readonly Sound[];
+}
+
 export interface SceneSetup {
   readonly layers: readonly LayerSpec[];
   /** Where areas overlap, the later hotspot wins (like layers, later is "in front"). */
   readonly hotspots: readonly Hotspot[];
+  /** Omit for a silent scene. */
+  readonly sounds?: SceneSounds;
 }
 
 export interface SceneDefinition {

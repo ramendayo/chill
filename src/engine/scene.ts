@@ -2,7 +2,17 @@ import { loadPixelImage, loadSceneMeta } from "./assets";
 import type { FrameBuffer, PixelImage } from "./framebuffer";
 import { Palette } from "./palette";
 import { createToggleLayer } from "./toggleLayer";
-import type { Hotspot, LayerSpec, Point, Rect, SceneControls, SceneDefinition, SceneMeta, ToggleControl } from "./types";
+import type {
+  Hotspot,
+  LayerSpec,
+  Point,
+  Rect,
+  SceneControls,
+  SceneDefinition,
+  SceneMeta,
+  SceneSounds,
+  ToggleControl,
+} from "./types";
 
 /** A layer instance created from a `LayerSpec`. */
 interface Layer {
@@ -15,6 +25,8 @@ export interface SceneRuntime {
   readonly definition: SceneDefinition;
   readonly meta: SceneMeta;
   readonly palette: Palette;
+  /** `undefined` for a silent scene. */
+  readonly sounds: SceneSounds | undefined;
   update(stepSeconds: number): void;
   draw(frame: FrameBuffer): void;
   /** The front-most hotspot under `point`, if any. */
@@ -68,6 +80,7 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
     definition,
     meta,
     palette,
+    sounds: setup.sounds,
     update(stepSeconds) {
       for (const layer of layers) layer.update(stepSeconds);
     },
