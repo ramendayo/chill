@@ -1,7 +1,8 @@
-import { requireRect } from "../../engine/assets";
+import { requirePoint, requireRect } from "../../engine/assets";
 import type { Point, SceneDefinition } from "../../engine/types";
 import { createDroplets } from "../../effects/droplets";
 import { createRain } from "../../effects/rain";
+import { createSteam } from "../../effects/steam";
 import { createWindowLights } from "../../effects/windowLights";
 import { readRainyWindowMeta } from "./meta";
 
@@ -55,8 +56,31 @@ export const rainyWindow: SceneDefinition = {
       seed: 11,
     });
 
+    // scene.py render_frame: two wisps 4 px apart, puffs every other phase of a 14-phase
+    // cycle advancing 0.5 phase per frame, rising 1.6 px per phase, swaying ±2 px, and
+    // fading white → light grey → grey as they rise.
+    const steam = createSteam({
+      origin: requirePoint(meta, "steam"),
+      plumes: [
+        { dx: -2, phaseOffset: 0, swayOffset: 0 },
+        { dx: 2, phaseOffset: 7, swayOffset: 3 },
+      ],
+      cycleLength: 14,
+      puffSpacing: 2,
+      visiblePhases: 12,
+      phasesPerSecond: 0.5 / SCENE_PY_FRAME_SECONDS,
+      risePerPhase: 1.6,
+      sway: { amplitude: 2, frequency: 0.6, phasesPerSecond: 0.2 / SCENE_PY_FRAME_SECONDS },
+      colors: [
+        { belowPhase: 5, color: 9 },
+        { belowPhase: 9, color: 8 },
+        { belowPhase: 12, color: 7 },
+      ],
+      fadeSeconds: 10,
+    });
+
     return {
-      // Back to front. Steam and plant leaves are added on top as their effects are implemented.
+      // Back to front. Plant leaves are added on top once that effect is implemented.
       layers: [
         { kind: "image", src: "outside.png" },
         { kind: "effect", effect: windowLights },
@@ -64,6 +88,7 @@ export const rainyWindow: SceneDefinition = {
         { kind: "effect", effect: droplets },
         { kind: "image", src: "room.png" },
         { kind: "toggle", id: "lamp", on: "glow_on.png", off: "glow_off.png", initiallyOn: true },
+        { kind: "effect", effect: steam },
       ],
       hotspots: [
         // One per pane, so the mullions between them do not react.
@@ -74,6 +99,12 @@ export const rainyWindow: SceneDefinition = {
             droplets.spawnAt(point);
           },
         })),
+        // After the panes: the mug stands in front of the lower right pane and should win there.
+        {
+          id: "mug",
+          area: requireRect(meta, "mug"),
+          onClick: () => steam.puff(),
+        },
         {
           id: "lamp",
           area: requireRect(meta, "lamp"),
