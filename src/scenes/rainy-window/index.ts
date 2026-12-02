@@ -1,5 +1,6 @@
 import { requireRect } from "../../engine/assets";
 import type { SceneDefinition } from "../../engine/types";
+import { createRain } from "../../effects/rain";
 import { createWindowLights } from "../../effects/windowLights";
 import { readRainyWindowMeta } from "./meta";
 
@@ -24,12 +25,25 @@ export const rainyWindow: SceneDefinition = {
       cycle: 23,
     });
 
+    // scene.py render_frame: 70 streaks falling 4-6 px per frame, drifting left by a third
+    // of that, 4 px long (two bright pixels, two dim), the last one shifted 1 px left.
+    const rain = createRain({
+      area: scene.glass,
+      dropCount: 70,
+      fallSpeeds: [4 / SCENE_PY_FRAME_SECONDS, 5 / SCENE_PY_FRAME_SECONDS, 6 / SCENE_PY_FRAME_SECONDS],
+      drift: -1 / 3,
+      streakColors: [7, 7, 6, 6],
+      lean: 1 / 3,
+      seed: 7,
+    });
+
     return {
-      // Back to front. Rain, droplets, steam and plant leaves are added between these
+      // Back to front. Droplets, steam and plant leaves are added between these
       // as their effects are implemented.
       layers: [
         { kind: "image", src: "outside.png" },
         { kind: "effect", effect: windowLights },
+        { kind: "effect", effect: rain },
         { kind: "image", src: "room.png" },
         { kind: "toggle", id: "lamp", on: "glow_on.png", off: "glow_off.png", initiallyOn: true },
       ],
