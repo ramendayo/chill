@@ -1,3 +1,5 @@
+import type { FrameBuffer } from "./framebuffer";
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -30,6 +32,12 @@ export interface SceneMeta {
   readonly [key: string]: unknown;
 }
 
+/** Something that moves: updated every fixed step, drawn every frame. */
+export interface Effect {
+  update(stepSeconds: number): void;
+  draw(frame: FrameBuffer): void;
+}
+
 /** One entry of a scene's draw list. Layers are drawn in array order (back to front). */
 export type LayerSpec =
   | {
@@ -44,6 +52,11 @@ export type LayerSpec =
       readonly on: string;
       readonly off: string;
       readonly initiallyOn: boolean;
+    }
+  | {
+      /** An effect instance created by the scene's setup (see src/effects/). */
+      readonly kind: "effect";
+      readonly effect: Effect;
     };
 
 /** Runtime handle for a `toggle` layer. */

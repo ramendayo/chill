@@ -1,4 +1,5 @@
-import { TRANSPARENT } from "./palette";
+import { TRANSPARENT, type Palette } from "./palette";
+import type { PaletteIndex } from "./types";
 
 /** A decoded layer image: packed colours, `TRANSPARENT` where nothing is drawn. */
 export interface PixelImage {
@@ -22,21 +23,25 @@ export class FrameBuffer {
   constructor(
     readonly width: number,
     readonly height: number,
+    readonly palette: Palette,
   ) {
     this.imageData = new ImageData(width, height);
     this.pixels = new Uint32Array(this.imageData.data.buffer);
   }
 
-  clear(color: number): void {
-    this.pixels.fill(color);
+  clear(index: PaletteIndex): void {
+    this.pixels.fill(this.palette.color(index));
   }
 
-  /** Writes one pixel; coordinates outside the buffer are ignored. */
-  setPixel(x: number, y: number, color: number): void {
+  /**
+   * Writes one pixel in a palette colour; coordinates outside the buffer are ignored.
+   * Effects only ever draw through this, which keeps them inside the palette.
+   */
+  plot(x: number, y: number, index: PaletteIndex): void {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
       return;
     }
-    this.pixels[y * this.width + x] = color;
+    this.pixels[y * this.width + x] = this.palette.color(index);
   }
 
   /** Copies the opaque pixels of a full-frame image on top of the buffer. */

@@ -71,7 +71,7 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
       for (const layer of layers) layer.update(stepSeconds);
     },
     draw(frame) {
-      frame.clear(palette.color(meta.background));
+      frame.clear(meta.background);
       for (const layer of layers) layer.draw(frame);
     },
     hotspotAt,
@@ -108,5 +108,7 @@ async function createLayer(
       });
       return { update: () => {}, draw: (frame) => frame.drawImage(isOn ? on : off) };
     }
+    case "effect":
+      return spec.effect;
   }
 }

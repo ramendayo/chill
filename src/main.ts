@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const { w, h } = scene.meta.size;
   const display = createPixelDisplay(canvas, w, h);
   display.setBackground(scene.palette.hex(scene.meta.background));
-  const frame = new FrameBuffer(w, h);
+  const frame = new FrameBuffer(w, h, scene.palette);
 
   attachPointerInput(canvas, {
     onMove: (point) => {
