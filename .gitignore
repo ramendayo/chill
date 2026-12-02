@@ -15,3 +15,6 @@ __pycache__/
 # local env
 .env
 .env.*
+
+# scene.py preview output
+tools/out/
