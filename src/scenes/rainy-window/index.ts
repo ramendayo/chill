@@ -5,6 +5,7 @@ import { createRain } from "../../effects/rain";
 import { createSteam } from "../../effects/steam";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
+import { createRainBed } from "../../sounds/rainBed";
 import { readRainyWindowMeta } from "./meta";
 
 /**
@@ -97,6 +98,16 @@ export const rainyWindow: SceneDefinition = {
       highlightSpacing: 3,
     });
 
+    // Values chosen by ear with the rain sound prototype ("ザーザー", heavy steady rain).
+    const rainBed = createRainBed({
+      low: { gain: 0.6, cutoffHz: 400 },
+      mid: { gain: 1, centerHz: 1500, width: 1.4 },
+      high: { gain: 0.2, cutoffHz: 6000 },
+      muffleHz: 6000,
+      swell: { depth: 0.2, intervalSeconds: 5 },
+      seed: 21,
+    });
+
     return {
       // Back to front.
       layers: [
@@ -143,8 +154,8 @@ export const rainyWindow: SceneDefinition = {
       sounds: {
         // Mix level chosen with the rain sound prototype (masterGain).
         volume: 0.35,
-        // Rain is added in the next steps.
-        sources: [],
+        // Drops on the glass are added in the next step.
+        sources: [rainBed],
         // Bottom-right corner of the dark floor, away from everything in the scene.
         button: { position: { x: 306, y: 168 }, color: 6, mutedColor: 4 },
       },
