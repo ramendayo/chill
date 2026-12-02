@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>chill</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        /* scene.py のパレット 0 番。場面読み込み後はエンジン側が場面の背景色で上書きする */
+        background: #0e1420;
+      }
+      #screen {
+        display: block;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen" width="320" height="180"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
