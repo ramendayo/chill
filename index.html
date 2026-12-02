@@ -5,13 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>chill</title>
     <style>
-      html,
+      html {
+        height: 100%;
+        /* scene.py のパレット 0 番。場面読み込み後はエンジン側が場面の背景色で上書きする */
+        background-color: #0e1420;
+      }
       body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        /* scene.py のパレット 0 番。場面読み込み後はエンジン側が場面の背景色で上書きする */
-        background: #0e1420;
+        display: grid;
+        place-items: center;
       }
       #screen {
         display: block;
