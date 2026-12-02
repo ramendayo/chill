@@ -1,24 +1,40 @@
 import { createPixelDisplay } from "./engine/display";
+import { FrameBuffer } from "./engine/framebuffer";
+import { startLoop } from "./engine/loop";
+import { loadScene } from "./engine/scene";
+import { scenes } from "./scenes";
 
-const INTERNAL_WIDTH = 320;
-const INTERNAL_HEIGHT = 180;
+/** Simulation rate. Effects work in seconds, so this only sets how smooth motion is. */
+const STEP_SECONDS = 1 / 60;
 
-const canvas = document.querySelector<HTMLCanvasElement>("#screen");
-if (!canvas) {
-  throw new Error("#screen canvas not found");
-}
-const context = canvas.getContext("2d");
-if (!context) {
-  throw new Error("Canvas 2D context is not available");
-}
-
-createPixelDisplay(canvas, INTERNAL_WIDTH, INTERNAL_HEIGHT);
-
-// Temporary test pattern until scene rendering lands: a 1px checkerboard makes any
-// blurring or uneven pixel sizes obvious at every scale.
-for (let y = 0; y < INTERNAL_HEIGHT; y++) {
-  for (let x = 0; x < INTERNAL_WIDTH; x++) {
-    context.fillStyle = (x + y) % 2 === 0 ? "#252f42" : "#9aa5b5";
-    context.fillRect(x, y, 1, 1);
+async function main(): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>("#screen");
+  if (!canvas) {
+    throw new Error("#screen canvas not found");
   }
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("Canvas 2D context is not available");
+  }
+
+  const scene = await loadScene(scenes[0], import.meta.env.BASE_URL);
+  const { w, h } = scene.meta.size;
+  const display = createPixelDisplay(canvas, w, h);
+  display.setBackground(scene.palette.hex(scene.meta.background));
+  const frame = new FrameBuffer(w, h);
+
+  startLoop({
+    stepSeconds: STEP_SECONDS,
+    update: (step) => scene.update(step),
+    render: () => {
+      scene.draw(frame);
+      frame.present(context);
+    },
+  });
 }
+
+main().catch((error: unknown) => {
+  console.error(error);
+  document.body.textContent = "読み込みに失敗しました。コンソールを確認してください。";
+  document.body.style.color = "#c2cad3";
+});
