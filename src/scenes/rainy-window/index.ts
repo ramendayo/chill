@@ -5,6 +5,7 @@ import { createRain } from "../../effects/rain";
 import { createSteam } from "../../effects/steam";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
+import { createGlassTicks, createWaterDrops } from "../../sounds/glassTaps";
 import { createRainBed } from "../../sounds/rainBed";
 import { readRainyWindowMeta } from "./meta";
 
@@ -107,6 +108,26 @@ export const rainyWindow: SceneDefinition = {
       swell: { depth: 0.2, intervalSeconds: 5 },
       seed: 21,
     });
+    // Many fine ticks with the occasional bigger "plip", also chosen with the prototype.
+    const glassTicks = createGlassTicks({
+      gain: 1,
+      ratePerSecond: 45,
+      lowHz: 2000,
+      highHz: 5000,
+      decayMs: 14,
+      spread: 0.8,
+      seed: 22,
+    });
+    const waterDrops = createWaterDrops({
+      gain: 0.45,
+      ratePerSecond: 3,
+      lowHz: 1200,
+      highHz: 3000,
+      chirp: 0.7,
+      decayMs: 40,
+      spread: 0.8,
+      seed: 23,
+    });
 
     return {
       // Back to front.
@@ -154,8 +175,7 @@ export const rainyWindow: SceneDefinition = {
       sounds: {
         // Mix level chosen with the rain sound prototype (masterGain).
         volume: 0.35,
-        // Drops on the glass are added in the next step.
-        sources: [rainBed],
+        sources: [rainBed, glassTicks, waterDrops],
         // Bottom-right corner of the dark floor, away from everything in the scene.
         button: { position: { x: 306, y: 168 }, color: 6, mutedColor: 4 },
       },
