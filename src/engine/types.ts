@@ -46,9 +46,34 @@ export type LayerSpec =
       readonly initiallyOn: boolean;
     };
 
+/** Runtime handle for a `toggle` layer. */
+export interface ToggleControl {
+  readonly isOn: boolean;
+  set(on: boolean): void;
+}
+
+/** What click handlers may change in the running scene. */
+export interface SceneControls {
+  /** The `toggle` layer with this id; throws if there is none. */
+  toggle(id: string): ToggleControl;
+}
+
+/**
+ * A clickable area. The cursor changes over it; nothing is highlighted, so the scene's
+ * mood is left alone.
+ */
+export interface Hotspot {
+  readonly id: string;
+  readonly area: Rect;
+  /** `point` is in internal pixels. */
+  onClick(point: Point, scene: SceneControls): void;
+}
+
 /** What it takes to show the scene once its meta data has been loaded. */
 export interface SceneSetup {
   readonly layers: readonly LayerSpec[];
+  /** Where areas overlap, the later hotspot wins (like layers, later is "in front"). */
+  readonly hotspots: readonly Hotspot[];
 }
 
 export interface SceneDefinition {

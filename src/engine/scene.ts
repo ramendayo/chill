@@ -1,7 +1,7 @@
 import { loadPixelImage, loadSceneMeta } from "./assets";
 import type { FrameBuffer, PixelImage } from "./framebuffer";
 import { Palette } from "./palette";
-import type { LayerSpec, SceneDefinition, SceneMeta } from "./types";
+import type { Hotspot, LayerSpec, Point, Rect, SceneControls, SceneDefinition, SceneMeta, ToggleControl } from "./types";
 
 /** A layer instance created from a `LayerSpec`. */
 interface Layer {
@@ -16,6 +16,10 @@ export interface SceneRuntime {
   readonly palette: Palette;
   update(stepSeconds: number): void;
   draw(frame: FrameBuffer): void;
+  /** The front-most hotspot under `point`, if any. */
+  hotspotAt(point: Point): Hotspot | undefined;
+  /** Runs the click handler of the hotspot under `point`. */
+  click(point: Point): void;
 }
 
 export async function loadScene(definition: SceneDefinition, baseUrl: string): Promise<SceneRuntime> {
@@ -36,7 +40,28 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
     return pending;
   };
 
-  const layers = await Promise.all(setup.layers.map((spec) => createLayer(spec, image)));
+  const toggles = new Map<string, ToggleControl>();
+  const layers = await Promise.all(
+    setup.layers.map((spec) => createLayer(spec, image, (id, control) => {
+      if (toggles.has(id)) {
+        throw new Error(`Scene "${definition.id}" has two toggle layers with id "${id}"`);
+      }
+      toggles.set(id, control);
+    })),
+  );
+
+  const controls: SceneControls = {
+    toggle(id) {
+      const control = toggles.get(id);
+      if (!control) {
+        throw new Error(`Scene "${definition.id}" has no toggle layer "${id}"`);
+      }
+      return control;
+    },
+  };
+
+  const hotspotAt = (point: Point): Hotspot | undefined =>
+    setup.hotspots.findLast((hotspot) => contains(hotspot.area, point));
 
   return {
     definition,
@@ -49,10 +74,22 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
       frame.clear(palette.color(meta.background));
       for (const layer of layers) layer.draw(frame);
     },
+    hotspotAt,
+    click(point) {
+      hotspotAt(point)?.onClick(point, controls);
+    },
   };
 }
 
-async function createLayer(spec: LayerSpec, image: (file: string) => Promise<PixelImage>): Promise<Layer> {
+function contains(area: Rect, point: Point): boolean {
+  return point.x >= area.x && point.x < area.x + area.w && point.y >= area.y && point.y < area.y + area.h;
+}
+
+async function createLayer(
+  spec: LayerSpec,
+  image: (file: string) => Promise<PixelImage>,
+  registerToggle: (id: string, control: ToggleControl) => void,
+): Promise<Layer> {
   switch (spec.kind) {
     case "image": {
       const picture = await image(spec.src);
@@ -60,7 +97,15 @@ async function createLayer(spec: LayerSpec, image: (file: string) => Promise<Pix
     }
     case "toggle": {
       const [on, off] = await Promise.all([image(spec.on), image(spec.off)]);
-      const isOn = spec.initiallyOn;
+      let isOn = spec.initiallyOn;
+      registerToggle(spec.id, {
+        get isOn() {
+          return isOn;
+        },
+        set(value) {
+          isOn = value;
+        },
+      });
       return { update: () => {}, draw: (frame) => frame.drawImage(isOn ? on : off) };
     }
   }

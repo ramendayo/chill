@@ -1,5 +1,6 @@
 import { createPixelDisplay } from "./engine/display";
 import { FrameBuffer } from "./engine/framebuffer";
+import { attachPointerInput } from "./engine/input";
 import { startLoop } from "./engine/loop";
 import { loadScene } from "./engine/scene";
 import { scenes } from "./scenes";
@@ -22,6 +23,13 @@ async function main(): Promise<void> {
   const display = createPixelDisplay(canvas, w, h);
   display.setBackground(scene.palette.hex(scene.meta.background));
   const frame = new FrameBuffer(w, h);
+
+  attachPointerInput(canvas, {
+    onMove: (point) => {
+      canvas.style.cursor = point && scene.hotspotAt(point) ? "pointer" : "";
+    },
+    onPress: (point) => scene.click(point),
+  });
 
   startLoop({
     stepSeconds: STEP_SECONDS,

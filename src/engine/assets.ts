@@ -89,3 +89,21 @@ export function isPoint(value: unknown): value is Point {
 export function isRect(value: unknown): value is Rect {
   return isRecord(value) && isPoint(value) && isInteger(value["w"]) && isInteger(value["h"]);
 }
+
+/** A named rect from scene.json; throws with a clear message if the export is missing it. */
+export function requireRect(meta: SceneMeta, name: string): Rect {
+  const rect = meta.rects[name];
+  if (!rect) {
+    throw new Error(`scene.json has no rect "${name}"; re-run tools/scene.py export`);
+  }
+  return rect;
+}
+
+/** A named point from scene.json; throws with a clear message if the export is missing it. */
+export function requirePoint(meta: SceneMeta, name: string): Point {
+  const point = meta.points[name];
+  if (!point) {
+    throw new Error(`scene.json has no point "${name}"; re-run tools/scene.py export`);
+  }
+  return point;
+}
