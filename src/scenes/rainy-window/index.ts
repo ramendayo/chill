@@ -3,6 +3,7 @@ import type { Point, SceneDefinition } from "../../engine/types";
 import { createDroplets } from "../../effects/droplets";
 import { createRain } from "../../effects/rain";
 import { createSteam } from "../../effects/steam";
+import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
 import { readRainyWindowMeta } from "./meta";
 
@@ -79,8 +80,25 @@ export const rainyWindow: SceneDefinition = {
       fadeSeconds: 10,
     });
 
+    // scene.py plant_leaves: five leaves swaying ±1.5 px at the tip over 48 frames.
+    const plantLeaves = createSwayingLeaves({
+      origin: requirePoint(meta, "plant"),
+      leaves: [
+        { side: -1, length: 22, lean: -6 },
+        { side: 1, length: 24, lean: 6 },
+        { side: -1, length: 16, lean: -10 },
+        { side: 1, length: 18, lean: 10 },
+        { side: 0, length: 26, lean: 1 },
+      ],
+      periodSeconds: 48 * SCENE_PY_FRAME_SECONDS,
+      swayAmplitude: 1.5,
+      curl: 4,
+      colors: { leaf: 15, highlight: 16 },
+      highlightSpacing: 3,
+    });
+
     return {
-      // Back to front. Plant leaves are added on top once that effect is implemented.
+      // Back to front.
       layers: [
         { kind: "image", src: "outside.png" },
         { kind: "effect", effect: windowLights },
@@ -89,6 +107,7 @@ export const rainyWindow: SceneDefinition = {
         { kind: "image", src: "room.png" },
         { kind: "toggle", id: "lamp", on: "glow_on.png", off: "glow_off.png", initiallyOn: true },
         { kind: "effect", effect: steam },
+        { kind: "effect", effect: plantLeaves },
       ],
       hotspots: [
         // One per pane, so the mullions between them do not react.
