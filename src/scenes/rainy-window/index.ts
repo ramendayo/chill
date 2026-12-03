@@ -38,7 +38,8 @@ export const rainyWindow: SceneDefinition = {
       dropCount: 70,
       fallSpeeds: [4 / SCENE_PY_FRAME_SECONDS, 5 / SCENE_PY_FRAME_SECONDS, 6 / SCENE_PY_FRAME_SECONDS],
       drift: -1 / 3,
-      length: 4,
+      length: { min: 8, max: 12 },
+      taper: 0.5,
       // One step up the blue-grey ramp: buildings (4) and sky (5, 6).
       lighten: new Map([
         [4, 5],
