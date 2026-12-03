@@ -6,6 +6,7 @@ import { createSteam } from "../../effects/steam";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
 import { createGlassTicks, createWaterDrops } from "../../sounds/glassTaps";
+import { createLampSwitch } from "../../sounds/lampSwitch";
 import { createRainBed } from "../../sounds/rainBed";
 import { readRainyWindowMeta } from "./meta";
 
@@ -150,6 +151,18 @@ export const rainyWindow: SceneDefinition = {
       spread: 0.8,
       seed: 23,
     });
+    // The lamp's pull switch: a ringing "カチッ" and the chain settling, chosen with the
+    // lamp switch prototype. The faint knock and ±15% variation keep repeated clicks from
+    // sounding pasted in.
+    const lampSwitch = createLampSwitch({
+      gain: 0.78,
+      variation: 0.15,
+      click: { hz: 5540, q: 15, decayMs: 34, gain: 1.5 },
+      body: { hz: 100, drop: 0.05, decayMs: 10, gain: 0.05 },
+      chain: { ticks: 8, lengthMs: 285, hz: 5500, gain: 0.25 },
+      off: { pitch: 0.9, level: 0.9 },
+      seed: 24,
+    });
 
     return {
       // Back to front.
@@ -195,13 +208,14 @@ export const rainyWindow: SceneDefinition = {
           onClick: (_point, controls) => {
             const lamp = controls.toggle("lamp");
             lamp.set(!lamp.isOn);
+            lampSwitch.play(lamp.isOn);
           },
         },
       ],
       sounds: {
         // Mix level chosen with the rain sound prototype (masterGain).
         volume: 0.35,
-        sources: [rainBed, glassTicks, waterDrops],
+        sources: [rainBed, glassTicks, waterDrops, lampSwitch],
         // Bottom-right corner of the dark floor, away from everything in the scene.
         button: { position: { x: 306, y: 168 }, color: 6, mutedColor: 4 },
       },
