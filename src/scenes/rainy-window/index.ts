@@ -32,7 +32,8 @@ export const rainyWindow: SceneDefinition = {
 
     // Heavy rain in two depths: many short, slower streaks far away, and fewer long, fast
     // ones close to the glass. Both drift left by a third of their fall like scene.py's
-    // rain, but are faster, longer and fainter, so they no longer match its preview GIF.
+    // rain, but are faster, longer, fainter, and slant along their fall (scene.py's lean
+    // the other way), so they no longer match its preview GIF.
     // One step up the blue-grey ramp: buildings (4) and sky (5, 6). 7 is not in the map, so
     // where a near streak crosses a far one it stays at 7 instead of flaring brighter.
     const rainLighten = new Map([
@@ -48,7 +49,6 @@ export const rainyWindow: SceneDefinition = {
       length: { min: 5, max: 8 },
       taper: 0.5,
       lighten: rainLighten,
-      lean: 1 / 3,
       seed: 7,
     });
     const nearRain = createRain({
@@ -59,7 +59,6 @@ export const rainyWindow: SceneDefinition = {
       length: { min: 10, max: 16 },
       taper: 0.5,
       lighten: rainLighten,
-      lean: 1 / 3,
       seed: 8,
     });
 

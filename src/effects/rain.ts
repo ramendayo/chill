@@ -9,7 +9,10 @@ export interface RainOptions {
   readonly dropCount: number;
   /** Falling speed of each drop is picked from these, in pixels per second. */
   readonly fallSpeeds: readonly [number, ...number[]];
-  /** Horizontal pixels moved per pixel fallen (negative = drifts left). */
+  /**
+   * Horizontal pixels moved per pixel fallen (negative = drifts left). Streaks are drawn
+   * along this same slope, so they always point the way the rain is falling.
+   */
   readonly drift: number;
   /** Each streak's length in pixels (head upwards) is picked between these, inclusive. */
   readonly length: { readonly min: number; readonly max: number };
@@ -27,11 +30,6 @@ export interface RainOptions {
    * lights, or a streak already drawn) are left alone.
    */
   readonly lighten: ReadonlyMap<PaletteIndex, PaletteIndex>;
-  /**
-   * How far the streak leans per pixel up its length. Kept separate from `drift`
-   * because scene.py leans the tail the same way the drop drifts.
-   */
-  readonly lean: number;
   readonly seed: number;
 }
 
@@ -45,7 +43,7 @@ interface Drop {
 
 /** Thin falling streaks, as seen through a window. */
 export function createRain(options: RainOptions): Effect {
-  const { area, dropCount, fallSpeeds, drift, length, taper, lighten, lean, seed } = options;
+  const { area, dropCount, fallSpeeds, drift, length, taper, lighten, seed } = options;
   const random = new Random(seed);
   const drops: Drop[] = Array.from({ length: dropCount }, () => ({
     startX: random.float(0, area.w),
@@ -73,12 +71,15 @@ export function createRain(options: RainOptions): Effect {
     draw(frame) {
       for (const drop of drops) {
         const fallen = drop.fallSpeed * elapsedSeconds;
-        const headX = area.x + Math.floor(wrap(drop.startX + fallen * drift, area.w));
+        // Kept unrounded so every pixel of the streak is placed on the exact path.
+        const headX = area.x + wrap(drop.startX + fallen * drift, area.w);
         const headY = area.y + Math.floor(wrap(drop.startY + fallen, area.h));
         // Pixels from here up to the tip thin out, fewer and fewer towards the end.
         const taperStart = drop.length * (1 - taper);
         for (let k = 0; k < drop.length; k++) {
-          const x = headX - Math.floor(k * lean);
+          // The streak trails behind the head: k pixels higher, and back where the drop
+          // was k pixels of fall ago, i.e. against the drift.
+          const x = Math.floor(headX - k * drift);
           const y = headY - k;
           if (k >= taperStart && !ditherOn(x, y, (drop.length - k) / (drop.length - taperStart))) {
             continue;
