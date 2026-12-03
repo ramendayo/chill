@@ -30,24 +30,37 @@ export const rainyWindow: SceneDefinition = {
       cycle: 23,
     });
 
-    // Motion follows scene.py render_frame (70 streaks falling 4-6 px per frame, drifting
-    // left by a third of that), but the streaks are drawn fainter than scene.py's fixed
-    // colours, so the rain no longer matches its preview GIF pixel for pixel.
-    const rain = createRain({
+    // Heavy rain in two depths: many short, slower streaks far away, and fewer long, fast
+    // ones close to the glass. Both drift left by a third of their fall like scene.py's
+    // rain, but are faster, longer and fainter, so they no longer match its preview GIF.
+    // One step up the blue-grey ramp: buildings (4) and sky (5, 6). 7 is not in the map, so
+    // where a near streak crosses a far one it stays at 7 instead of flaring brighter.
+    const rainLighten = new Map([
+      [4, 5],
+      [5, 6],
+      [6, 7],
+    ]);
+    const farRain = createRain({
       area: scene.glass,
-      dropCount: 70,
-      fallSpeeds: [4 / SCENE_PY_FRAME_SECONDS, 5 / SCENE_PY_FRAME_SECONDS, 6 / SCENE_PY_FRAME_SECONDS],
+      dropCount: 120,
+      fallSpeeds: [6 / SCENE_PY_FRAME_SECONDS, 7 / SCENE_PY_FRAME_SECONDS],
       drift: -1 / 3,
-      length: { min: 8, max: 12 },
+      length: { min: 5, max: 8 },
       taper: 0.5,
-      // One step up the blue-grey ramp: buildings (4) and sky (5, 6).
-      lighten: new Map([
-        [4, 5],
-        [5, 6],
-        [6, 7],
-      ]),
+      lighten: rainLighten,
       lean: 1 / 3,
       seed: 7,
+    });
+    const nearRain = createRain({
+      area: scene.glass,
+      dropCount: 60,
+      fallSpeeds: [8 / SCENE_PY_FRAME_SECONDS, 9 / SCENE_PY_FRAME_SECONDS, 10 / SCENE_PY_FRAME_SECONDS],
+      drift: -1 / 3,
+      length: { min: 10, max: 16 },
+      taper: 0.5,
+      lighten: rainLighten,
+      lean: 1 / 3,
+      seed: 8,
     });
 
     // scene.py render_frame: 14 droplets that cling or slide (0 / 0.5 / 1 px per frame),
@@ -144,7 +157,8 @@ export const rainyWindow: SceneDefinition = {
       layers: [
         { kind: "image", src: "outside.png" },
         { kind: "effect", effect: windowLights },
-        { kind: "effect", effect: rain },
+        { kind: "effect", effect: farRain },
+        { kind: "effect", effect: nearRain },
         { kind: "effect", effect: droplets },
         { kind: "image", src: "room.png" },
         {
