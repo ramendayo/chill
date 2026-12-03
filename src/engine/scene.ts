@@ -112,6 +112,7 @@ async function createLayer(
         off,
         initiallyOn: spec.initiallyOn,
         transitionSeconds: spec.transitionSeconds,
+        flicker: spec.flicker,
       });
       registerToggle(spec.id, layer.control);
       return layer;

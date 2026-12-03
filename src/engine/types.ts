@@ -54,12 +54,22 @@ export type LayerSpec =
       readonly initiallyOn: boolean;
       /** Seconds for a full switch, shown as a Bayer-dithered changeover; 0 is instant. */
       readonly transitionSeconds: number;
+      /** Slight, irregular dimming while on, like a warm bulb; omit for a steady light. */
+      readonly flicker?: ToggleFlicker;
     }
   | {
       /** An effect instance created by the scene's setup (see src/effects/). */
       readonly kind: "effect";
       readonly effect: Effect;
     };
+
+/** How a `toggle` layer's "on" image wavers in strength. */
+export interface ToggleFlicker {
+  /** Largest share of "on" pixels that fall back to the "off" image, 0..1. */
+  readonly depth: number;
+  /** Seconds of the slowest swell; faster ripples ride on top of it. */
+  readonly periodSeconds: number;
+}
 
 /** Runtime handle for a `toggle` layer. */
 export interface ToggleControl {

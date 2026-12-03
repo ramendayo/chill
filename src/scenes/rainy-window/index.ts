@@ -167,6 +167,9 @@ export const rainyWindow: SceneDefinition = {
           off: "glow_off.png",
           initiallyOn: true,
           transitionSeconds: 0.5,
+          // At most about 5 of every 16 lit pixels dim at once: clearly breathing, but
+          // still short of reading as a faulty bulb.
+          flicker: { depth: 0.32, periodSeconds: 4 },
         },
         { kind: "effect", effect: steam },
         { kind: "effect", effect: plantLeaves },
