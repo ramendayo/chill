@@ -10,8 +10,16 @@ export interface RainOptions {
   readonly fallSpeeds: readonly [number, ...number[]];
   /** Horizontal pixels moved per pixel fallen (negative = drifts left). */
   readonly drift: number;
-  /** Streak colours from the head upwards; the streak is as long as this list. */
-  readonly streakColors: readonly PaletteIndex[];
+  /** Streak length in pixels, counted from the head upwards. */
+  readonly length: number;
+  /**
+   * The streak has no colour of its own: each pixel takes the colour behind it and swaps
+   * it for a slightly lighter one from this map. With no transparency in the palette, this
+   * is what makes the rain read as faint everywhere, neither vanishing into a sky of its own
+   * colour nor standing out as a solid line. Pixels over colours not in the map (window
+   * lights, or a streak already drawn) are left alone.
+   */
+  readonly lighten: ReadonlyMap<PaletteIndex, PaletteIndex>;
   /**
    * How far the streak leans per pixel up its length. Kept separate from `drift`
    * because scene.py leans the tail the same way the drop drifts.
@@ -29,7 +37,7 @@ interface Drop {
 
 /** Thin falling streaks, as seen through a window. */
 export function createRain(options: RainOptions): Effect {
-  const { area, dropCount, fallSpeeds, drift, streakColors, lean, seed } = options;
+  const { area, dropCount, fallSpeeds, drift, length, lighten, lean, seed } = options;
   const random = new Random(seed);
   const drops: Drop[] = Array.from({ length: dropCount }, () => ({
     startX: random.float(0, area.w),
@@ -38,9 +46,14 @@ export function createRain(options: RainOptions): Effect {
   }));
   let elapsedSeconds = 0;
 
-  const plotClipped = (frame: FrameBuffer, x: number, y: number, color: PaletteIndex): void => {
-    if (x >= area.x && x < area.x + area.w && y >= area.y && y < area.y + area.h) {
-      frame.plot(x, y, color);
+  const lightenClipped = (frame: FrameBuffer, x: number, y: number): void => {
+    if (x < area.x || x >= area.x + area.w || y < area.y || y >= area.y + area.h) {
+      return;
+    }
+    const behind = frame.indexAt(x, y);
+    const lighter = behind === undefined ? undefined : lighten.get(behind);
+    if (lighter !== undefined) {
+      frame.plot(x, y, lighter);
     }
   };
 
@@ -53,9 +66,9 @@ export function createRain(options: RainOptions): Effect {
         const fallen = drop.fallSpeed * elapsedSeconds;
         const headX = area.x + Math.floor(wrap(drop.startX + fallen * drift, area.w));
         const headY = area.y + Math.floor(wrap(drop.startY + fallen, area.h));
-        streakColors.forEach((color, k) => {
-          plotClipped(frame, headX - Math.floor(k * lean), headY - k, color);
-        });
+        for (let k = 0; k < length; k++) {
+          lightenClipped(frame, headX - Math.floor(k * lean), headY - k);
+        }
       }
     },
   };

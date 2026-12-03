@@ -30,14 +30,21 @@ export const rainyWindow: SceneDefinition = {
       cycle: 23,
     });
 
-    // scene.py render_frame: 70 streaks falling 4-6 px per frame, drifting left by a third
-    // of that, 4 px long (two bright pixels, two dim), the last one shifted 1 px left.
+    // Motion follows scene.py render_frame (70 streaks falling 4-6 px per frame, drifting
+    // left by a third of that), but the streaks are drawn fainter than scene.py's fixed
+    // colours, so the rain no longer matches its preview GIF pixel for pixel.
     const rain = createRain({
       area: scene.glass,
       dropCount: 70,
       fallSpeeds: [4 / SCENE_PY_FRAME_SECONDS, 5 / SCENE_PY_FRAME_SECONDS, 6 / SCENE_PY_FRAME_SECONDS],
       drift: -1 / 3,
-      streakColors: [7, 7, 6, 6],
+      length: 4,
+      // One step up the blue-grey ramp: buildings (4) and sky (5, 6).
+      lighten: new Map([
+        [4, 5],
+        [5, 6],
+        [6, 7],
+      ]),
       lean: 1 / 3,
       seed: 7,
     });
