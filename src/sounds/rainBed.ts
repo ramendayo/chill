@@ -1,6 +1,6 @@
 import { Random } from "../engine/random";
 import type { Sound } from "../engine/types";
-import { brownNoise, createLoopingNoise, pinkNoise, type NoiseGenerator } from "./noise";
+import { brownNoise, createLoopingNoise, grainNoise, pinkNoise, type NoiseGenerator } from "./noise";
 
 export interface RainBedOptions {
   /** Brown noise below `cutoffHz`: the distant "rumble" of rain on everything outside. */
@@ -9,6 +9,17 @@ export interface RainBedOptions {
   readonly mid: { readonly gain: number; readonly centerHz: number; readonly width: number };
   /** Pink noise above `cutoffHz`: a faint fizz of fine drops. */
   readonly high: { readonly gain: number; readonly cutoffHz: number };
+  /**
+   * Tiny impacts scattered at random, band-passed around `centerHz`: the grainy "パラパラ"
+   * that keeps the bed from sounding like smooth static. `decayMs` is a grain's typical length.
+   */
+  readonly grains: {
+    readonly gain: number;
+    readonly ratePerSecond: number;
+    readonly decayMs: number;
+    readonly centerHz: number;
+    readonly width: number;
+  };
   /** Everything above this is softened, as if heard through the window glass. */
   readonly muffleHz: number;
   /** The rain gets heavier and lighter: each change goes up to ±`depth` and takes about `intervalSeconds`. */
@@ -20,11 +31,11 @@ export interface RainBedOptions {
  * Loop lengths of the three layers in seconds. They share no common period for a long
  * time, so the layers never line up and the loops are not heard repeating.
  */
-const LOOP_SECONDS = { low: 7, mid: 9, high: 5 } as const;
+const LOOP_SECONDS = { low: 7, mid: 9, high: 5, grains: 11 } as const;
 
-/** Steady rain: three filtered noise layers that swell together, muffled by the glass. */
+/** Steady rain: four filtered noise layers that swell together, muffled by the glass. */
 export function createRainBed(options: RainBedOptions): Sound {
-  const { low, mid, high, muffleHz, swell } = options;
+  const { low, mid, high, grains, muffleHz, swell } = options;
   const random = new Random(options.seed);
   let swellGain: GainNode | undefined;
   /** Audio time at which the next swell change starts. */
@@ -62,6 +73,14 @@ export function createRainBed(options: RainBedOptions): Sound {
       layer(LOOP_SECONDS.low, brownNoise, "lowpass", low.cutoffHz, low.gain);
       layer(LOOP_SECONDS.mid, pinkNoise, "bandpass", mid.centerHz, mid.gain, 1 / mid.width);
       layer(LOOP_SECONDS.high, pinkNoise, "highpass", high.cutoffHz, high.gain);
+      layer(
+        LOOP_SECONDS.grains,
+        grainNoise(grains.ratePerSecond, grains.decayMs, context.sampleRate),
+        "bandpass",
+        grains.centerHz,
+        grains.gain,
+        1 / grains.width,
+      );
       nextSwellAt = context.currentTime;
     },
 

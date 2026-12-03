@@ -99,32 +99,34 @@ export const rainyWindow: SceneDefinition = {
       highlightSpacing: 3,
     });
 
-    // Values chosen by ear with the rain sound prototype ("ザーザー", heavy steady rain).
+    // Values chosen by ear with the rain sound prototype: steady rain heard through the
+    // glass, softly muffled, with a grainy patter on top.
     const rainBed = createRainBed({
-      low: { gain: 0.6, cutoffHz: 400 },
-      mid: { gain: 1, centerHz: 1500, width: 1.4 },
-      high: { gain: 0.2, cutoffHz: 6000 },
-      muffleHz: 6000,
-      swell: { depth: 0.2, intervalSeconds: 5 },
+      low: { gain: 0.35, cutoffHz: 180 },
+      mid: { gain: 0.7, centerHz: 2890, width: 1 },
+      high: { gain: 0.15, cutoffHz: 7000 },
+      grains: { gain: 0.7, ratePerSecond: 150, decayMs: 2, centerHz: 3000, width: 1.5 },
+      muffleHz: 2500,
+      swell: { depth: 0.12, intervalSeconds: 6 },
       seed: 21,
     });
-    // Many fine ticks with the occasional bigger "plip", also chosen with the prototype.
+    // Light ticks on the glass with the occasional bigger "plip", also chosen with the prototype.
     const glassTicks = createGlassTicks({
-      gain: 1,
-      ratePerSecond: 45,
-      lowHz: 2000,
-      highHz: 5000,
-      decayMs: 14,
-      spread: 0.8,
+      gain: 0.5,
+      ratePerSecond: 12,
+      lowHz: 2500,
+      highHz: 6000,
+      decayMs: 18,
+      spread: 0.7,
       seed: 22,
     });
     const waterDrops = createWaterDrops({
-      gain: 0.45,
-      ratePerSecond: 3,
-      lowHz: 1200,
-      highHz: 3000,
-      chirp: 0.7,
-      decayMs: 40,
+      gain: 0.2,
+      ratePerSecond: 2,
+      lowHz: 1100,
+      highHz: 1850,
+      chirp: 0.6,
+      decayMs: 45,
       spread: 0.8,
       seed: 23,
     });

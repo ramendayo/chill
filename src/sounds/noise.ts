@@ -43,6 +43,38 @@ export const brownNoise: NoiseGenerator = (length, random) => {
   return out;
 };
 
+/**
+ * Sparse crackle: many tiny noise bursts at random (Poisson) moments, each with a sharp
+ * attack and an exponential tail. Steady noise sounds smooth; real rain is countless small
+ * impacts, and this is what gives it the grainy "パラパラ". Most grains are quiet, now and
+ * then a louder one (squared random level).
+ */
+export function grainNoise(ratePerSecond: number, decayMs: number, sampleRate: number): NoiseGenerator {
+  return (length, random) => {
+    const out = new Float32Array(length);
+    if (ratePerSecond <= 0) return out;
+    const decaySamples = (decayMs / 1000) * sampleRate;
+    // 5 time constants of the longest grain: about -43 dB, inaudible under the bed.
+    const tail = Math.ceil(decaySamples * 1.4 * 5);
+    let time = 0;
+    for (;;) {
+      time += (-Math.log(1 - random.next()) / ratePerSecond) * sampleRate;
+      const start = Math.floor(time);
+      if (start >= length) break;
+      const end = Math.min(length, start + tail);
+      // Multiplying by a constant each sample gives the same exponential tail as exp(),
+      // far cheaper; dense grains would otherwise take a noticeable moment to build.
+      const fall = Math.exp(-1 / (decaySamples * random.float(0.6, 1.4)));
+      let envelope = 0.15 + 0.85 * random.next() ** 2;
+      for (let i = start; i < end; i++) {
+        out[i] = out[i]! + envelope * (random.next() * 2 - 1);
+        envelope *= fall;
+      }
+    }
+    return out;
+  };
+}
+
 /** Length of the cross-fade that hides the loop point. */
 const LOOP_FADE_SECONDS = 0.5;
 /** Every noise buffer is scaled to this peak, so layer gains alone set the balance. */
