@@ -46,6 +46,7 @@ MY = 70   # horizontal mullion y
 DESK_Y = 130
 LAMP_X = 268
 PULL_X = LAMP_X + 9     # pull chain, inside the shade's right half so the lamp's hit area covers it
+PULL_TOP_Y = 99         # first chain pixel, just below the shade's rim
 PULL_KNOB_Y = 112       # top of the knob at the chain's end
 PLANT_X = 22
 MUG_X = 178
@@ -175,14 +176,6 @@ def draw_room(px, lamp_on):
         px[yy][LAMP_X - half] = shade_edge
     rect(px, LAMP_X - 18, 98, LAMP_X + 18, 99, rim)               # lit rim
 
-    # pull chain hanging below the shade; alternating shades read as beads, and it is lit
-    # from above when the lamp is on
-    link, link_dark, knob = (8, 7, 13) if lamp_on else (6, 5, 11)
-    for yy in range(99, PULL_KNOB_Y):
-        px[yy][PULL_X] = link if yy % 2 else link_dark
-    rect(px, PULL_X, PULL_KNOB_Y, PULL_X + 2, PULL_KNOB_Y + 3, knob)
-    px[PULL_KNOB_Y][PULL_X] = link                                # highlight on the knob
-
     # plant (left)
     rect(px, PLANT_X - 8, DESK_Y - 14, PLANT_X + 8, DESK_Y, 11)
     rect(px, PLANT_X - 9, DESK_Y - 16, PLANT_X + 9, DESK_Y - 13, 12)
@@ -206,6 +199,17 @@ def draw_room(px, lamp_on):
     rect(px, 228, DESK_Y - 10, 248, DESK_Y - 9, 4)
 
 
+def draw_pull_chain(px, lamp_on):
+    """The lamp's pull chain at rest. Preview only: the web version draws (and swings) it
+    itself from the "pullChainTop" / "pullChainKnob" points, so it is not in the layers."""
+    # alternating shades read as beads; lit from above when the lamp is on
+    link, link_dark, knob = (8, 7, 13) if lamp_on else (6, 5, 11)
+    for yy in range(PULL_TOP_Y, PULL_KNOB_Y):
+        px[yy][PULL_X] = link if yy % 2 else link_dark
+    rect(px, PULL_X, PULL_KNOB_Y, PULL_X + 2, PULL_KNOB_Y + 3, knob)
+    px[PULL_KNOB_Y][PULL_X] = link                                # highlight on the knob
+
+
 def build_static(rng, lamp_on=True):
     """Flattened static frame (wall, outside, room) used by the preview."""
     px = draw_wall(lamp_on)
@@ -213,6 +217,7 @@ def build_static(rng, lamp_on=True):
     for (x, y), c in sky.items():
         px[y][x] = c
     draw_room(px, lamp_on)
+    draw_pull_chain(px, lamp_on)
     return px, sky, lit
 
 
@@ -376,6 +381,9 @@ def scene_meta(lit):
             "steam": {"x": MUG_X, "y": DESK_Y - 16},
             # base of the plant stems (plant_leaves: y = DESK_Y - 16 - i)
             "plant": {"x": PLANT_X, "y": DESK_Y - 16},
+            # lamp pull chain (draw_pull_chain): first chain pixel, and top-left of the knob
+            "pullChainTop": {"x": PULL_X, "y": PULL_TOP_Y},
+            "pullChainKnob": {"x": PULL_X, "y": PULL_KNOB_Y},
         },
     }
 

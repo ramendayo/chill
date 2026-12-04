@@ -311,6 +311,14 @@
     "plant": {
       "x": 22,
       "y": 114
+    },
+    "pullChainTop": {
+      "x": 277,
+      "y": 99
+    },
+    "pullChainKnob": {
+      "x": 277,
+      "y": 112
     }
   }
 }

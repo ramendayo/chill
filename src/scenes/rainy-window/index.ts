@@ -1,6 +1,7 @@
 import { requirePoint, requireRect } from "../../engine/assets";
 import type { Point, SceneDefinition } from "../../engine/types";
 import { createDroplets } from "../../effects/droplets";
+import { createPullChain } from "../../effects/pullChain";
 import { createRain } from "../../effects/rain";
 import { createSteam } from "../../effects/steam";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
@@ -120,6 +121,21 @@ export const rainyWindow: SceneDefinition = {
       highlightSpacing: 3,
     });
 
+    // scene.py draw_pull_chain: beads alternating two shades, a 2×3 knob, brighter while
+    // the lamp is on. Pulling it out 3 px and the swing after it are the web version's own.
+    const pullChain = createPullChain({
+      top: requirePoint(meta, "pullChainTop"),
+      knob: requirePoint(meta, "pullChainKnob"),
+      knobSize: { w: 2, h: 3 },
+      colors: {
+        lit: { link: 8, linkDark: 7, knob: 13 },
+        unlit: { link: 6, linkDark: 5, knob: 11 },
+      },
+      initiallyLit: true,
+      pull: { depth: 3, downSeconds: 0.08, holdSeconds: 0.06, returnSeconds: 0.15 },
+      swing: { amplitude: 1.5, periodSeconds: 0.8, decaySeconds: 0.7 },
+    });
+
     // Values chosen by ear with the rain sound prototype: steady rain heard through the
     // glass, softly muffled, with a grainy patter on top.
     const rainBed = createRainBed({
@@ -184,6 +200,7 @@ export const rainyWindow: SceneDefinition = {
           // still short of reading as a faulty bulb.
           flicker: { depth: 0.32, periodSeconds: 4 },
         },
+        { kind: "effect", effect: pullChain },
         { kind: "effect", effect: steam },
         { kind: "effect", effect: plantLeaves },
       ],
@@ -208,6 +225,8 @@ export const rainyWindow: SceneDefinition = {
           onClick: (_point, controls) => {
             const lamp = controls.toggle("lamp");
             lamp.set(!lamp.isOn);
+            pullChain.setLit(lamp.isOn);
+            pullChain.pull();
             lampSwitch.play(lamp.isOn);
           },
         },
