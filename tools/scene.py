@@ -45,6 +45,8 @@ MX = 128  # vertical mullion x
 MY = 70   # horizontal mullion y
 DESK_Y = 130
 LAMP_X = 268
+PULL_X = LAMP_X + 9     # pull chain, inside the shade's right half so the lamp's hit area covers it
+PULL_KNOB_Y = 112       # top of the knob at the chain's end
 PLANT_X = 22
 MUG_X = 178
 
@@ -172,6 +174,14 @@ def draw_room(px, lamp_on):
             px[yy][xx] = shade if xx < LAMP_X + half - 3 else shade_edge
         px[yy][LAMP_X - half] = shade_edge
     rect(px, LAMP_X - 18, 98, LAMP_X + 18, 99, rim)               # lit rim
+
+    # pull chain hanging below the shade; alternating shades read as beads, and it is lit
+    # from above when the lamp is on
+    link, link_dark, knob = (8, 7, 13) if lamp_on else (6, 5, 11)
+    for yy in range(99, PULL_KNOB_Y):
+        px[yy][PULL_X] = link if yy % 2 else link_dark
+    rect(px, PULL_X, PULL_KNOB_Y, PULL_X + 2, PULL_KNOB_Y + 3, knob)
+    px[PULL_KNOB_Y][PULL_X] = link                                # highlight on the knob
 
     # plant (left)
     rect(px, PLANT_X - 8, DESK_Y - 14, PLANT_X + 8, DESK_Y, 11)
