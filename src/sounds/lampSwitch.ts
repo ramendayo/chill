@@ -78,6 +78,11 @@ export function createLampSwitch(options: LampSwitchOptions): Sound & { play(tur
 
     update() {},
 
+    dispose() {
+      graph?.output.disconnect();
+      graph = undefined;
+    },
+
     play(turningOn) {
       // Nothing while sound is off: a suspended context would hold the click and play it
       // late, the moment sound is switched back on.

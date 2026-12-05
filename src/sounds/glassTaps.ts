@@ -135,6 +135,11 @@ function createRandomEvents(gain: number, ratePerSecond: number, random: Random,
         nextEventAt += -Math.log(1 - random.next()) / ratePerSecond;
       }
     },
+    dispose() {
+      // Events already scheduled end on their own within a few hundred ms.
+      bus?.node.disconnect();
+      bus = undefined;
+    },
   };
 }
 

@@ -38,6 +38,7 @@ export function createRainBed(options: RainBedOptions): Sound {
   const { low, mid, high, grains, muffleHz, swell } = options;
   const random = new Random(options.seed);
   let swellGain: GainNode | undefined;
+  const loops: AudioBufferSourceNode[] = [];
   /** Audio time at which the next swell change starts. */
   let nextSwellAt = 0;
 
@@ -69,6 +70,7 @@ export function createRainBed(options: RainBedOptions): Sound {
         level.gain.value = gain;
         source.connect(filter).connect(level).connect(swellNode);
         source.start(context.currentTime);
+        loops.push(source);
       };
       layer(LOOP_SECONDS.low, brownNoise, "lowpass", low.cutoffHz, low.gain);
       layer(LOOP_SECONDS.mid, pinkNoise, "bandpass", mid.centerHz, mid.gain, 1 / mid.width);
@@ -96,6 +98,13 @@ export function createRainBed(options: RainBedOptions): Sound {
         swellGain.gain.setTargetAtTime(target, nextSwellAt, swell.intervalSeconds / 3);
         nextSwellAt += swell.intervalSeconds * random.float(0.6, 1.4);
       }
+    },
+
+    dispose() {
+      for (const source of loops) source.stop();
+      loops.length = 0;
+      swellGain?.disconnect();
+      swellGain = undefined;
     },
   };
 }

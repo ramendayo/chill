@@ -1,3 +1,4 @@
+import { createAudioOutput } from "./engine/audio";
 import { createPixelDisplay } from "./engine/display";
 import { attachPointerInput } from "./engine/input";
 import { startLoop } from "./engine/loop";
@@ -7,7 +8,7 @@ import { scenes } from "./scenes";
 
 /** Simulation rate. Effects work in seconds, so this only sets how smooth motion is. */
 const STEP_SECONDS = 1 / 60;
-/** Fade when sound is switched on or off, or the tab is hidden. */
+/** Fade when sound is switched on or off, the tab is hidden, or the scene changes. */
 const AUDIO_FADE_SECONDS = 0.5;
 
 async function main(): Promise<void> {
@@ -24,7 +25,10 @@ async function main(): Promise<void> {
   const { w, h } = scene.meta.size;
   const display = createPixelDisplay(canvas, w, h);
   display.setBackground(scene.palette.hex(scene.meta.background));
-  const stage = createStage(scene, { audioFadeSeconds: AUDIO_FADE_SECONDS });
+  // Stays silent until the visitor switches sound on (browsers require a user gesture).
+  const audio = createAudioOutput({ fadeSeconds: AUDIO_FADE_SECONDS });
+  audio.play(scene.sounds);
+  const stage = createStage(scene, audio);
 
   attachPointerInput(canvas, {
     onMove: (point) => {
@@ -36,7 +40,10 @@ async function main(): Promise<void> {
 
   startLoop({
     stepSeconds: STEP_SECONDS,
-    update: (step) => stage.update(step),
+    update: (step) => {
+      stage.update(step);
+      audio.update(step);
+    },
     render: () => stage.render(context),
   });
 }

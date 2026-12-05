@@ -109,6 +109,13 @@ export interface Sound {
    * time; sounds schedule their upcoming events (drops, swells) a little ahead of it.
    */
   update(stepSeconds: number, audioTime: number): void;
+  /**
+   * Stops for good: called once the scene's sounds have faded out after a scene switch.
+   * Looping sources keep running (and using CPU) until stopped, even when nothing hears
+   * them any more. Scenes build new Sound objects each time they are shown, so a disposed
+   * one is never connected again.
+   */
+  dispose(): void;
 }
 
 export interface SceneSounds {
