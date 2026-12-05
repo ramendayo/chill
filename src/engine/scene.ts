@@ -6,6 +6,7 @@ import { createToggleLayer } from "./toggleLayer";
 import type {
   Hotspot,
   LayerSpec,
+  OverlayStyle,
   Point,
   SceneControls,
   SceneDefinition,
@@ -27,6 +28,7 @@ export interface SceneRuntime {
   readonly palette: Palette;
   /** `undefined` for a silent scene. */
   readonly sounds: SceneSounds | undefined;
+  readonly overlay: OverlayStyle;
   update(stepSeconds: number): void;
   draw(frame: FrameBuffer): void;
   /** The front-most hotspot under `point`, if any. */
@@ -81,6 +83,7 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
     meta,
     palette,
     sounds: setup.sounds,
+    overlay: setup.overlay,
     update(stepSeconds) {
       for (const layer of layers) layer.update(stepSeconds);
     },

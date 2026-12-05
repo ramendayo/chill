@@ -94,7 +94,6 @@ export interface Hotspot {
   onClick(point: Point, scene: SceneControls): void;
 }
 
-/** What it takes to show the scene once its meta data has been loaded. */
 /**
  * A source of sound in the scene (see src/sounds/).
  *
@@ -122,14 +121,16 @@ export interface SceneSounds {
   /** Overall level of the scene's mix (0..1). Sources are balanced against each other. */
   readonly volume: number;
   readonly sources: readonly Sound[];
-  /** The small speaker that switches sound on and off (see engine/soundButton.ts). */
-  readonly button: {
-    /** Top-left corner of the 9x7 speaker. */
-    readonly position: Point;
-    readonly color: PaletteIndex;
-    /** Shown while sound is off; pick something darker so it stays out of the way. */
-    readonly mutedColor: PaletteIndex;
-  };
+}
+
+/** Where the engine's controls (speaker, next scene) go and their colours; see engine/overlay.ts. */
+export interface OverlayStyle {
+  /** Top-left corner of the 9x7 speaker, the right-most control; the others line up to its left. */
+  readonly position: Point;
+  /** Sound on, or the pointer over a control. */
+  readonly color: PaletteIndex;
+  /** Sound off, or a control at rest; pick something darker so it stays out of the way. */
+  readonly dimColor: PaletteIndex;
 }
 
 export interface SceneSetup {
@@ -138,11 +139,13 @@ export interface SceneSetup {
   readonly hotspots: readonly Hotspot[];
   /** Omit for a silent scene. */
   readonly sounds?: SceneSounds;
+  readonly overlay: OverlayStyle;
 }
 
 export interface SceneDefinition {
   readonly id: string;
   /** Directory under `public/` holding the layer PNGs and `scene.json`. */
   readonly assetDir: string;
+  /** What it takes to show the scene once its meta data has been loaded. */
   setup(meta: SceneMeta): SceneSetup;
 }

@@ -235,9 +235,9 @@ export const rainyWindow: SceneDefinition = {
         // Mix level chosen with the rain sound prototype (masterGain).
         volume: 0.35,
         sources: [rainBed, glassTicks, waterDrops, lampSwitch],
-        // Bottom-right corner of the dark floor, away from everything in the scene.
-        button: { position: { x: 306, y: 168 }, color: 6, mutedColor: 4 },
       },
+      // Bottom-right corner of the dark floor, away from everything in the scene.
+      overlay: { position: { x: 306, y: 168 }, color: 6, dimColor: 4 },
     };
   },
 };
