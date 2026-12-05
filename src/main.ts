@@ -1,12 +1,8 @@
-import { createAudioOutput } from "./engine/audio";
 import { createPixelDisplay } from "./engine/display";
-import { FrameBuffer } from "./engine/framebuffer";
-import { containsPoint } from "./engine/geometry";
 import { attachPointerInput } from "./engine/input";
 import { startLoop } from "./engine/loop";
 import { loadScene } from "./engine/scene";
-import { createSoundButton } from "./engine/soundButton";
-import type { Point } from "./engine/types";
+import { createStage } from "./engine/stage";
 import { scenes } from "./scenes";
 
 /** Simulation rate. Effects work in seconds, so this only sets how smooth motion is. */
@@ -28,46 +24,20 @@ async function main(): Promise<void> {
   const { w, h } = scene.meta.size;
   const display = createPixelDisplay(canvas, w, h);
   display.setBackground(scene.palette.hex(scene.meta.background));
-  const frame = new FrameBuffer(w, h, scene.palette);
-  // Stays silent until the visitor switches sound on (browsers require a user gesture).
-  const sound = scene.sounds && {
-    output: createAudioOutput(scene.sounds, { fadeSeconds: AUDIO_FADE_SECONDS }),
-    button: createSoundButton(scene.sounds.button),
-  };
-  const isOnSoundButton = (point: Point): boolean => !!sound && containsPoint(sound.button.area, point);
-  // The button toggles on release, and only if the press also started on it, so a drag
-  // that merely ends on the speaker does not switch sound.
-  let pressStartedOnSoundButton = false;
+  const stage = createStage(scene, { audioFadeSeconds: AUDIO_FADE_SECONDS });
 
   attachPointerInput(canvas, {
     onMove: (point) => {
-      const clickable = point && (isOnSoundButton(point) || scene.hotspotAt(point));
-      canvas.style.cursor = clickable ? "pointer" : "";
+      canvas.style.cursor = point && stage.isClickable(point) ? "pointer" : "";
     },
-    onPress: (point) => {
-      pressStartedOnSoundButton = isOnSoundButton(point);
-      // The button sits on top of the scene, so it takes the click instead of whatever is under it.
-      if (!pressStartedOnSoundButton) scene.click(point);
-    },
-    onRelease: (point) => {
-      if (sound && pressStartedOnSoundButton && isOnSoundButton(point)) {
-        sound.output.setOn(!sound.output.isOn);
-      }
-      pressStartedOnSoundButton = false;
-    },
+    onPress: (point) => stage.press(point),
+    onRelease: (point) => stage.release(point),
   });
 
   startLoop({
     stepSeconds: STEP_SECONDS,
-    update: (step) => {
-      scene.update(step);
-      sound?.output.update(step);
-    },
-    render: () => {
-      scene.draw(frame);
-      sound?.button.draw(frame, sound.output.isOn);
-      frame.present(context);
-    },
+    update: (step) => stage.update(step),
+    render: () => stage.render(context),
   });
 }
 
