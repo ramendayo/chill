@@ -8,7 +8,7 @@
 - 窓ガラスをクリックすると、その位置に水滴が生まれて流れ落ちます
 - 右下のスピーカーをクリックすると、雨音が鳴ります（もう一度クリックで消えます）
 
-画面は内部解像度 320×180 で、ウィンドウに収まる最大の整数倍に拡大して表示します。色は 17 色のパレットだけを使います。画像はすべて `tools/scene.py` がコードから生成し、音は Web Audio API でその場で合成しています。外部の画像・音源・フォントは使っていません。
+画面は内部解像度 320×180 で、ウィンドウに収まる最大の整数倍に拡大して表示します。色は場面ごとに 17 色のパレットだけを使います。画像はすべて `tools/` の Python スクリプトがコードから生成し、音は Web Audio API でその場で合成しています。外部の画像・音源・フォントは使っていません。
 
 ## セットアップ
 
@@ -23,14 +23,15 @@ npm run preview    # ビルド結果を確認（http://localhost:4173/chill/）
 
 ## 素材を再生成する
 
-静的なレイヤー（PNG）と `scene.json` は `tools/scene.py` から書き出します。Python 3 と Pillow が必要です。
+静的なレイヤー（PNG）と `scene.json` は `tools/scene.py` から書き出します。場面ごとの絵は `tools/scenes/<場面>.py`、場面に共通の処理（ディザ、書き出しなど）は `tools/pixelart.py` にあります。Python 3 と Pillow が必要です。
 
 ```bash
-python3 tools/scene.py export    # public/assets/scenes/rainy-window/ に書き出す
-python3 tools/scene.py preview   # 元の静止画と GIF を tools/out/ に書き出す（見た目の確認用）
+python3 tools/scene.py export                 # すべての場面を public/assets/scenes/<場面のid>/ に書き出す
+python3 tools/scene.py export rainy-window    # 場面を指定して書き出す
+python3 tools/scene.py preview rainy-window   # 静止画と GIF を tools/out/ に書き出す（見た目の確認用）
 ```
 
-書き出した PNG と `scene.json` はリポジトリに含めます（CI では Python を使わないため）。`scene.py` の絵を変えたら、`export` してから一緒にコミットしてください。
+書き出した PNG と `scene.json` はリポジトリに含めます（CI では Python を使わないため）。絵を変えたら、`export` してから一緒にコミットしてください。
 
 ## 音について
 
@@ -47,7 +48,7 @@ python3 tools/scene.py preview   # 元の静止画と GIF を tools/out/ に書�
 
 場面は「素材」と「定義」の 2 つでできています。エンジン（`src/engine/`）を変える必要はありません。
 
-1. **素材を用意する**：`public/assets/scenes/<場面のid>/` に、次のものを置きます
+1. **素材を用意する**：`public/assets/scenes/<場面のid>/` に、次のものを置きます。`tools/scenes/<場面>.py` に絵を描くスクリプトを書き、`tools/scenes/__init__.py` に登録すると、`python3 tools/scene.py export` で書き出せます
    - レイヤーの PNG（320×180）。使えるのはパレットの色と、完全な透明・完全な不透明だけです。守っていないと、読み込み時にエラーになります
    - `scene.json`。必須の項目は `size`、`palette`、`background`（余白の色のパレット番号）、`rects`（名前付きの矩形）、`points`（名前付きの点）です。場面ごとの項目を足すのは自由です
 2. **定義を書く**：`src/scenes/<場面のid>/index.ts` に `SceneDefinition` を書きます。`setup(meta)` で次のものを返します
@@ -62,7 +63,9 @@ python3 tools/scene.py preview   # 元の静止画と GIF を tools/out/ に書�
 ## ディレクトリ構成
 
 ```
-tools/scene.py              場面の絵を描くスクリプト（素材の書き出し）
+tools/scene.py              素材を書き出すコマンドの入口
+tools/scenes/               場面ごとの絵を描くスクリプト
+tools/pixelart.py           絵を描く・書き出すための共通処理
 public/assets/scenes/       場面ごとの素材（PNG と scene.json）
 src/engine/                 ループ、拡大表示、入力、レイヤーの合成、音の出力など、場面に依存しない部分
 src/effects/                場面で使い回せる、動くものの部品
