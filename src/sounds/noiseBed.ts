@@ -2,16 +2,17 @@ import { Random } from "../engine/random";
 import type { Sound } from "../engine/types";
 import { brownNoise, createLoopingNoise, grainNoise, pinkNoise, type NoiseGenerator } from "./noise";
 
-export interface RainBedOptions {
-  /** Brown noise below `cutoffHz`: the distant "rumble" of rain on everything outside. */
+export interface NoiseBedOptions {
+  /** Brown noise below `cutoffHz`: the low "rumble" (rain on everything outside, a fire's roar). */
   readonly low: { readonly gain: number; readonly cutoffHz: number };
-  /** Pink noise around `centerHz`: the body of the "shhh". `width` is 1/Q of the band. */
+  /** Pink noise around `centerHz`: the body of the sound (the rain's "shhh"). `width` is 1/Q of the band. */
   readonly mid: { readonly gain: number; readonly centerHz: number; readonly width: number };
-  /** Pink noise above `cutoffHz`: a faint fizz of fine drops. */
+  /** Pink noise above `cutoffHz`: a faint fizz on top (fine drops). */
   readonly high: { readonly gain: number; readonly cutoffHz: number };
   /**
-   * Tiny impacts scattered at random, band-passed around `centerHz`: the grainy "パラパラ"
-   * that keeps the bed from sounding like smooth static. `decayMs` is a grain's typical length.
+   * Tiny impacts scattered at random, band-passed around `centerHz`: the grain (the rain's
+   * "パラパラ") that keeps the bed from sounding like smooth static. `decayMs` is a grain's
+   * typical length.
    */
   readonly grains: {
     readonly gain: number;
@@ -20,21 +21,24 @@ export interface RainBedOptions {
     readonly centerHz: number;
     readonly width: number;
   };
-  /** Everything above this is softened, as if heard through the window glass. */
+  /** Everything above this is softened (as if heard through window glass). */
   readonly muffleHz: number;
-  /** The rain gets heavier and lighter: each change goes up to ±`depth` and takes about `intervalSeconds`. */
+  /** The whole bed gets louder and softer: each change goes up to ±`depth` and takes about `intervalSeconds`. */
   readonly swell: { readonly depth: number; readonly intervalSeconds: number };
   readonly seed: number;
 }
 
 /**
- * Loop lengths of the three layers in seconds. They share no common period for a long
+ * Loop lengths of the four layers in seconds. They share no common period for a long
  * time, so the layers never line up and the loops are not heard repeating.
  */
 const LOOP_SECONDS = { low: 7, mid: 9, high: 5, grains: 11 } as const;
 
-/** Steady rain: four filtered noise layers that swell together, muffled by the glass. */
-export function createRainBed(options: RainBedOptions): Sound {
+/**
+ * A steady bed of sound: four filtered noise layers that swell together, softened above
+ * `muffleHz`. Tuned one way it is rain heard through a window, another way the roar of a fire.
+ */
+export function createNoiseBed(options: NoiseBedOptions): Sound {
   const { low, mid, high, grains, muffleHz, swell } = options;
   const random = new Random(options.seed);
   let swellGain: GainNode | undefined;

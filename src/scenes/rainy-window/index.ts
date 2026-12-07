@@ -8,7 +8,7 @@ import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
 import { createGlassTicks, createWaterDrops } from "../../sounds/glassTaps";
 import { createLampSwitch } from "../../sounds/lampSwitch";
-import { createRainBed } from "../../sounds/rainBed";
+import { createNoiseBed } from "../../sounds/noiseBed";
 import { readRainyWindowMeta } from "./meta";
 
 /**
@@ -138,7 +138,7 @@ export const rainyWindow: SceneDefinition = {
 
     // Values chosen by ear with the rain sound prototype: steady rain heard through the
     // glass, softly muffled, with a grainy patter on top.
-    const rainBed = createRainBed({
+    const rainBed = createNoiseBed({
       low: { gain: 0.35, cutoffHz: 180 },
       mid: { gain: 0.7, centerHz: 2890, width: 1 },
       high: { gain: 0.15, cutoffHz: 7000 },
