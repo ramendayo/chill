@@ -2,6 +2,6 @@
 
 Each module provides EXPORT_DIR, export(out_dir) and preview(out_dir).
 """
-from scenes import rainy_window
+from scenes import campfire, rainy_window
 
-SCENES = {module.ID: module for module in (rainy_window,)}
+SCENES = {module.ID: module for module in (rainy_window, campfire)}
