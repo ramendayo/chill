@@ -3,6 +3,9 @@ import type { SceneDefinition } from "../../engine/types";
 import { createFlame } from "../../effects/flame";
 import { createRisingParticles } from "../../effects/risingParticles";
 import { createTwinklingStars } from "../../effects/twinklingStars";
+import { createCrickets } from "../../sounds/crickets";
+import { createFireCrackle } from "../../sounds/fireCrackle";
+import { createNoiseBed } from "../../sounds/noiseBed";
 import { readCampfireMeta } from "./meta";
 
 // Palette indices (tools/scenes/campfire.py PAL).
@@ -80,6 +83,44 @@ export const campfire: SceneDefinition = {
       seed: 24,
     });
 
+    // The fire's breathing roar: mostly low rumble with a soft "whoosh" above it, and fine
+    // fizz from the embers. It swells quicker and deeper than rain, as flames flare and sink.
+    const roar = createNoiseBed({
+      low: { gain: 0.38, cutoffHz: 220 },
+      mid: { gain: 0.16, centerHz: 650, width: 1.5 },
+      high: { gain: 0.03, cutoffHz: 5000 },
+      grains: { gain: 0.35, ratePerSecond: 40, decayMs: 1.5, centerHz: 2500, width: 2 },
+      muffleHz: 6000,
+      swell: { depth: 0.3, intervalSeconds: 2.5 },
+      seed: 31,
+    });
+    const crackle = createFireCrackle({
+      gain: 0.6,
+      ratePerSecond: 1.6,
+      snaps: { min: 1, max: 6, withinMs: 120 },
+      lowHz: 1500,
+      highHz: 6000,
+      decayMs: 6,
+      pop: { chance: 0.12, pitch: 0.35, decay: 4, level: 1 },
+      spread: 0.15,
+      seed: 32,
+    });
+    // Two crickets off to either side in the grass, and a fainter, slower one further off.
+    const crickets = createCrickets({
+      gain: 0.04,
+      voices: [
+        { hz: 4300, pan: -0.6, chirpEverySeconds: 0.9 },
+        { hz: 4700, pan: 0.5, chirpEverySeconds: 1.15 },
+        { hz: 4050, pan: 0.1, chirpEverySeconds: 1.6 },
+      ],
+      pulses: 3,
+      pulseMs: 14,
+      gapMs: 20,
+      jitter: 0.08,
+      rest: { chance: 0.06, minSeconds: 3, maxSeconds: 8 },
+      seed: 33,
+    });
+
     return {
       layers: [
         { kind: "image", src: "base.png" },
@@ -102,6 +143,10 @@ export const campfire: SceneDefinition = {
         { kind: "effect", effect: sparks },
       ],
       hotspots: [],
+      sounds: {
+        volume: 0.35,
+        sources: [roar, crackle, crickets],
+      },
       // Bottom-right corner, on the dark ground beyond the firelight.
       overlay: { position: { x: 306, y: 168 }, color: 5, dimColor: 3 },
     };

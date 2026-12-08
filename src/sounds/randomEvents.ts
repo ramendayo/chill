@@ -2,7 +2,7 @@ import type { Random } from "../engine/random";
 import type { Sound } from "../engine/types";
 
 /** How far ahead of the audio clock events are scheduled; covers a late or skipped step. */
-const LOOKAHEAD_SECONDS = 0.2;
+export const LOOKAHEAD_SECONDS = 0.2;
 
 /** Builds one event's nodes into `output`, starting at audio time `at`. */
 export type PlayEvent = (context: BaseAudioContext, output: AudioNode, at: number) => void;
