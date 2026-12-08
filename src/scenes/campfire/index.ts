@@ -1,12 +1,15 @@
-import { requirePoint } from "../../engine/assets";
+import { requirePoint, requireRect } from "../../engine/assets";
 import type { SceneDefinition } from "../../engine/types";
 import { createFlame } from "../../effects/flame";
 import { createRisingParticles } from "../../effects/risingParticles";
 import { createTwinklingStars } from "../../effects/twinklingStars";
 import { createCrickets } from "../../sounds/crickets";
 import { createFireCrackle } from "../../sounds/fireCrackle";
+import { withLevel } from "../../sounds/level";
+import { createLogDrop } from "../../sounds/logDrop";
 import { createNoiseBed } from "../../sounds/noiseBed";
 import { readCampfireMeta } from "./meta";
+import { createStoking } from "./stoking";
 
 // Palette indices (tools/scenes/campfire.py PAL).
 const DIM_STAR = 4;
@@ -85,7 +88,7 @@ export const campfire: SceneDefinition = {
 
     // The fire's breathing roar: mostly low rumble with a soft "whoosh" above it, and fine
     // fizz from the embers. It swells quicker and deeper than rain, as flames flare and sink.
-    const roar = createNoiseBed({
+    const roar = withLevel(createNoiseBed({
       low: { gain: 0.38, cutoffHz: 220 },
       mid: { gain: 0.16, centerHz: 650, width: 1.5 },
       high: { gain: 0.03, cutoffHz: 5000 },
@@ -93,7 +96,7 @@ export const campfire: SceneDefinition = {
       muffleHz: 6000,
       swell: { depth: 0.3, intervalSeconds: 2.5 },
       seed: 31,
-    });
+    }), 1.5);
     const crackle = createFireCrackle({
       gain: 0.6,
       ratePerSecond: 1.6,
@@ -121,6 +124,27 @@ export const campfire: SceneDefinition = {
       seed: 33,
     });
 
+    // Feeding the fire: a log knocks onto the others, then it roars up and settles again.
+    const logDrop = createLogDrop({
+      gain: 0.5,
+      knock: { hz: 110, drop: 0.3, decayMs: 160 },
+      thud: { gain: 4, decayMs: 90 },
+      variation: 0.12,
+      seed: 34,
+    });
+    const stoking = createStoking({
+      heatPerLog: 0.5,
+      // About half a minute until the fire is back to how it was.
+      settleSeconds: 10,
+      apply: (heat) => {
+        flame.setIntensity(heat);
+        sparks.setRateScale(1 + 4 * heat);
+        smoke.setRateScale(1 + 1.5 * heat);
+        crackle.setRateScale(1 + 3 * heat);
+        roar.setLevel(1 + 0.8 * heat);
+      },
+    });
+
     return {
       layers: [
         { kind: "image", src: "base.png" },
@@ -141,11 +165,23 @@ export const campfire: SceneDefinition = {
         { kind: "effect", effect: smoke },
         { kind: "effect", effect: flame },
         { kind: "effect", effect: sparks },
+        { kind: "effect", effect: stoking },
       ],
-      hotspots: [],
+      hotspots: [
+        {
+          id: "firewood",
+          area: requireRect(meta, "firewood"),
+          onClick: () => {
+            stoking.stoke();
+            // The new log lands on the embers and throws up a shower of sparks.
+            sparks.burst(16);
+            logDrop.play();
+          },
+        },
+      ],
       sounds: {
         volume: 0.35,
-        sources: [roar, crackle, crickets],
+        sources: [roar, crackle, crickets, logDrop],
       },
       // Bottom-right corner, on the dark ground beyond the firelight.
       overlay: { position: { x: 306, y: 168 }, color: 5, dimColor: 3 },

@@ -1,7 +1,6 @@
 import { Random } from "../engine/random";
-import type { Sound } from "../engine/types";
 import { whiteNoise } from "./noise";
-import { createRandomEvents, logUniform, panner, randomLevel } from "./randomEvents";
+import { createRandomEvents, logUniform, panner, randomLevel, type RandomEvents } from "./randomEvents";
 
 /** Length of the shared noise every snap is cut from; each snap starts at a random offset. */
 const SNAP_NOISE_SECONDS = 0.3;
@@ -31,7 +30,7 @@ export interface FireCrackleOptions {
  * then a single louder pop. Real crackle comes in little bursts rather than single clicks,
  * which is what keeps it from sounding like rain ticking on glass.
  */
-export function createFireCrackle(options: FireCrackleOptions): Sound {
+export function createFireCrackle(options: FireCrackleOptions): RandomEvents {
   const { snaps, pop, spread } = options;
   const random = new Random(options.seed);
   let noise: AudioBuffer | undefined;

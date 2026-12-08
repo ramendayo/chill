@@ -38,16 +38,24 @@ interface Particle {
   readonly wanderPhase: number;
 }
 
+export interface RisingParticles extends Effect {
+  /** Multiplies `perSecond` from now on (1 = as created). */
+  setRateScale(scale: number): void;
+  /** Releases `count` extra particles at once, e.g. a shower of sparks. */
+  burst(count: number): void;
+}
+
 /**
  * Small things that rise and die out: sparks from a fire, or wisps of its smoke. Both are
  * the same motion with different speeds, lifetimes and colours.
  */
-export function createRisingParticles(options: RisingParticlesOptions): Effect {
+export function createRisingParticles(options: RisingParticlesOptions): RisingParticles {
   const { origin, spread, perSecond, lifeSeconds, riseSpeed, drift, wander, size, colors, fadeOut } = options;
   const random = new Random(options.seed);
   const particles: Particle[] = [];
   /** Fractional particles carried between steps, so low rates still spawn at the right pace. */
   let owed = 0;
+  let rateScale = 1;
 
   const spawn = (): void => {
     particles.push({
@@ -71,7 +79,7 @@ export function createRisingParticles(options: RisingParticlesOptions): Effect {
     for (let i = particles.length - 1; i >= 0; i--) {
       if (particles[i]!.age >= particles[i]!.life) particles.splice(i, 1);
     }
-    owed += perSecond * step;
+    owed += perSecond * rateScale * step;
     while (owed >= 1) {
       spawn();
       owed -= 1;
@@ -83,6 +91,12 @@ export function createRisingParticles(options: RisingParticlesOptions): Effect {
 
   return {
     update,
+    setRateScale(scale) {
+      rateScale = Math.max(0, scale);
+    },
+    burst(count) {
+      for (let i = 0; i < count; i++) spawn();
+    },
     draw(frame) {
       for (const particle of particles) {
         const age = particle.age / particle.life;

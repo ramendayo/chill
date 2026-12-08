@@ -20,14 +20,24 @@ export interface FlameOptions {
   readonly seed: number;
 }
 
+export interface Flame extends Effect {
+  /**
+   * How big the fire burns, relative to `height` and `halfWidth`: 0 is as created, 1 is
+   * the fire freshly fed, about half again as tall. Read every frame, so changing it
+   * gradually makes the flame grow and settle smoothly.
+   */
+  setIntensity(intensity: number): void;
+}
+
 /**
  * A fire drawn as a field of heat: hottest at the base centre, cooling with height and
  * towards the sides. Noise scrolling upwards eats into the field, so tongues split off and
  * lick upwards; the heat then picks a colour, stepping through `colors` with dithering.
  */
-export function createFlame(options: FlameOptions): Effect {
-  const { origin, halfWidth, height, colors, framesPerSecond, riseSpeed, seed } = options;
+export function createFlame(options: FlameOptions): Flame {
+  const { origin, colors, framesPerSecond, riseSpeed, seed } = options;
   let elapsedSeconds = 0;
+  let intensity = 0;
 
   /** Colour boundaries spread evenly over heat 0.1..1; the first colour shows below 0.1. */
   const steps = colors.length;
@@ -46,7 +56,14 @@ export function createFlame(options: FlameOptions): Effect {
       elapsedSeconds += step;
     },
 
+    setIntensity(value) {
+      intensity = Math.max(0, value);
+    },
+
     draw(frame) {
+      // Grows mostly upwards: a fed fire gets taller far more than it gets wider.
+      const height = options.height * (1 + 0.5 * intensity);
+      const halfWidth = options.halfWidth * (1 + 0.2 * intensity);
       const time = Math.floor(elapsedSeconds * framesPerSecond) / framesPerSecond;
       const climb = time * riseSpeed;
       // The whole flame leans a little, slowly, as if in a light breeze.

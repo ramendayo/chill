@@ -7,14 +7,23 @@ export const LOOKAHEAD_SECONDS = 0.2;
 /** Builds one event's nodes into `output`, starting at audio time `at`. */
 export type PlayEvent = (context: BaseAudioContext, output: AudioNode, at: number) => void;
 
+export interface RandomEvents extends Sound {
+  /**
+   * Multiplies the average rate from the next event on (1 = as created). A gap already
+   * drawn still runs out first, which at these rates is a fraction of a second.
+   */
+  setRateScale(scale: number): void;
+}
+
 /**
  * A Sound made of short events at random moments (a Poisson process: on average
  * `ratePerSecond`, with gaps drawn from an exponential distribution, so they bunch up and
  * thin out naturally instead of ticking like a clock).
  */
-export function createRandomEvents(gain: number, ratePerSecond: number, random: Random, play: PlayEvent): Sound {
+export function createRandomEvents(gain: number, ratePerSecond: number, random: Random, play: PlayEvent): RandomEvents {
   let bus: { context: BaseAudioContext; node: GainNode } | undefined;
   let nextEventAt = 0;
+  let rateScale = 1;
 
   return {
     connect(context, output) {
@@ -25,18 +34,22 @@ export function createRandomEvents(gain: number, ratePerSecond: number, random: 
       nextEventAt = context.currentTime;
     },
     update(_stepSeconds, audioTime) {
-      if (!bus || ratePerSecond <= 0) return;
+      const rate = ratePerSecond * rateScale;
+      if (!bus || rate <= 0) return;
       // After the context was suspended, start again from now instead of catching up.
       nextEventAt = Math.max(nextEventAt, audioTime);
       while (nextEventAt < audioTime + LOOKAHEAD_SECONDS) {
         play(bus.context, bus.node, nextEventAt);
-        nextEventAt += -Math.log(1 - random.next()) / ratePerSecond;
+        nextEventAt += -Math.log(1 - random.next()) / rate;
       }
     },
     dispose() {
       // Events already scheduled end on their own within a few hundred ms.
       bus?.node.disconnect();
       bus = undefined;
+    },
+    setRateScale(scale) {
+      rateScale = scale;
     },
   };
 }
