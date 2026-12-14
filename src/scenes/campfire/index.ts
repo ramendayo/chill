@@ -136,12 +136,15 @@ export const campfire: SceneDefinition = {
       heatPerLog: 0.5,
       // About half a minute until the fire is back to how it was.
       settleSeconds: 10,
-      apply: (heat) => {
-        flame.setIntensity(heat);
-        sparks.setRateScale(1 + 4 * heat);
-        smoke.setRateScale(1 + 1.5 * heat);
-        crackle.setRateScale(1 + 3 * heat);
-        roar.setLevel(1 + 0.8 * heat);
+      // A poke only stirs the embers: a quick flare that is gone in a couple of seconds.
+      flarePerPoke: 0.35,
+      flareSeconds: 0.7,
+      apply: (intensity) => {
+        flame.setIntensity(intensity);
+        sparks.setRateScale(1 + 4 * intensity);
+        smoke.setRateScale(1 + 1.5 * intensity);
+        crackle.setRateScale(1 + 3 * intensity);
+        roar.setLevel(1 + 0.8 * intensity);
       },
     });
 
@@ -176,6 +179,18 @@ export const campfire: SceneDefinition = {
             // The new log lands on the embers and throws up a shower of sparks.
             sparks.burst(16);
             logDrop.play();
+          },
+        },
+        {
+          id: "fire",
+          area: requireRect(meta, "fire"),
+          onClick: () => {
+            stoking.poke();
+            // Stirred embers send up more sparks than a new log, but feed nothing.
+            sparks.burst(24);
+            // A short run of crackles, a little apart, as the embers shift.
+            crackle.playSoon(0);
+            crackle.playSoon(0.08);
           },
         },
       ],

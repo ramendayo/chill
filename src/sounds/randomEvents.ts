@@ -13,6 +13,12 @@ export interface RandomEvents extends Sound {
    * drawn still runs out first, which at these rates is a fraction of a second.
    */
   setRateScale(scale: number): void;
+  /**
+   * Plays one event right away (`delaySeconds` from now), on top of the random ones, e.g. in
+   * answer to a click. Does nothing while sound is off: a suspended context would hold the
+   * event and play it late, the moment sound is switched back on.
+   */
+  playSoon(delaySeconds: number): void;
 }
 
 /**
@@ -50,6 +56,11 @@ export function createRandomEvents(gain: number, ratePerSecond: number, random: 
     },
     setRateScale(scale) {
       rateScale = scale;
+    },
+    playSoon(delaySeconds) {
+      if (!bus || bus.context.state !== "running") return;
+      // A short margin so the event is not scheduled in the past by the time it is built.
+      play(bus.context, bus.node, bus.context.currentTime + 0.01 + delaySeconds);
     },
   };
 }
