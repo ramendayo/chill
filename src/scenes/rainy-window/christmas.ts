@@ -1,0 +1,87 @@
+import { requireRect } from "../../engine/assets";
+import type { Hotspot, SceneMeta, Sound } from "../../engine/types";
+import { createStringLights, type StringLights } from "../../effects/stringLights";
+import { createBell } from "../../sounds/bell";
+import { createMusicBox } from "../../sounds/musicBox";
+import { readChristmasMeta } from "./meta";
+import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
+
+/** What only the Christmas look of the room has. */
+export interface ChristmasDecor {
+  /** Drawn over room.png: the bulbs sit on the garland and tree it shows. */
+  readonly lights: StringLights;
+  readonly hotspots: readonly Hotspot[];
+  readonly sounds: readonly Sound[];
+}
+
+export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
+  const { bulbs, bulbDimColors } = readChristmasMeta(meta);
+
+  // The garland's and the tree's bulbs, as one string (their order in scene.json).
+  const lights = createStringLights({
+    bulbs,
+    dimColors: bulbDimColors,
+    patterns: ["twinkle", "chase", "breathe"],
+    chaseStepsPerSecond: 3,
+    breatheSeconds: 4,
+    // Slow, so the room stays calm: each bulb dips once every few seconds.
+    twinklesPerSecond: { min: 0.15, max: 0.4 },
+    seed: 32,
+  });
+
+  // A small bell for the lights changing pattern: two quick strikes, "チリン". The partials
+  // are those of a small round bell; the higher ones die away first.
+  const bell = createBell({
+    // Peaks near 0.2 (measured offline), like a click answered rather than an alarm.
+    gain: 0.12,
+    hz: 2200,
+    partials: [
+      { ratio: 1, weight: 1, decayScale: 1 },
+      { ratio: 2.32, weight: 0.5, decayScale: 0.6 },
+      { ratio: 4.25, weight: 0.25, decayScale: 0.35 },
+      { ratio: 6.63, weight: 0.12, decayScale: 0.2 },
+    ],
+    ringSeconds: 0.9,
+    strikes: { count: 2, spacingSeconds: 0.08, fade: 0.6 },
+    variation: 0.04,
+    seed: 34,
+  });
+
+  // A music box over by the tree, playing Silent Night now and then. A steel tine is
+  // mostly its fundamental, with a bright overtone at about 6.3× (a clamped bar's second
+  // mode) that gives the "ting" of the pluck and fades quickly.
+  const musicBox = createMusicBox({
+    // Measured offline at about 0.03 RMS while playing: a little under the rain's whole
+    // mix, so the box sits in the background like the rain does in the other look.
+    gain: 0.13,
+    tune: SILENT_NIGHT,
+    tuneBeats: SILENT_NIGHT_BEATS,
+    // An eighth note; about 66 dotted quarters a minute, a slow lullaby.
+    beatSeconds: 0.3,
+    partials: [
+      { ratio: 1, weight: 1, decayScale: 1 },
+      { ratio: 2, weight: 0.05, decayScale: 0.5 },
+      { ratio: 6.27, weight: 0.18, decayScale: 0.15 },
+    ],
+    ringSecondsAtA5: 1.8,
+    firstPlay: { minSeconds: 4, maxSeconds: 8 },
+    // The tune takes about 45 s; long quiet spells between keep it from becoming a loop.
+    gap: { minSeconds: 40, maxSeconds: 75 },
+    tempoVariation: 0.04,
+    pan: -0.35,
+    muffleHz: 5000,
+    seed: 35,
+  });
+
+  // A click on the garland or the tree moves the lights on to their next blink pattern.
+  const hotspots = ["tree", "garland"].map((id) => ({
+    id,
+    area: requireRect(meta, id),
+    onClick: () => {
+      lights.nextPattern();
+      bell.play();
+    },
+  }));
+
+  return { lights, hotspots, sounds: [musicBox, bell] };
+}

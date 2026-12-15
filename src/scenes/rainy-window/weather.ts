@@ -84,7 +84,7 @@ export function createRainWeather(glass: Rect): Weather {
 
 /**
  * Snow drifting down past the window and piling up on the sill outside: the room at
- * Christmas. Slow and swaying where the rain is fast and straight; silent for now.
+ * Christmas. Slow and swaying where the rain is fast and straight, and all but silent.
  */
 export function createSnowWeather(glass: Rect): Weather {
   const snow = createSnow({
@@ -101,5 +101,17 @@ export function createSnowWeather(glass: Rect): Weather {
     pile: { initialHeight: 2, maxHeight: 7, grain: 0.12, colors: { surface: 9, body: 8 } },
     seed: 31,
   });
-  return { effects: [snow], sounds: [] };
+  // Falling snow makes no sound; what is left is the hush of a quiet room at night: a low,
+  // soft rumble that slowly breathes, with nothing bright in it. About a third of the
+  // rain's level (measured offline), so the music box carries the scene.
+  const hush = createNoiseBed({
+    low: { gain: 0.13, cutoffHz: 150 },
+    mid: { gain: 0.02, centerHz: 500, width: 1.5 },
+    high: { gain: 0, cutoffHz: 7000 },
+    grains: { gain: 0, ratePerSecond: 1, decayMs: 2, centerHz: 3000, width: 1.5 },
+    muffleHz: 900,
+    swell: { depth: 0.25, intervalSeconds: 9 },
+    seed: 33,
+  });
+  return { effects: [snow], sounds: [hush] };
 }

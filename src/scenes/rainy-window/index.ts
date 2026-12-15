@@ -1,13 +1,13 @@
 import { requirePoint, requireRect } from "../../engine/assets";
-import type { Hotspot, LayerSpec, PaletteIndex, Point, SceneDefinition, SceneMeta } from "../../engine/types";
+import type { LayerSpec, PaletteIndex, Point, SceneDefinition } from "../../engine/types";
 import { createDroplets } from "../../effects/droplets";
 import { createPullChain } from "../../effects/pullChain";
 import { createSteam } from "../../effects/steam";
-import { createStringLights, type StringLights } from "../../effects/stringLights";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
 import { createLampSwitch } from "../../sounds/lampSwitch";
-import { readChristmasMeta, readRainyWindowMeta, SCENE_PY_FRAME_SECONDS } from "./meta";
+import { createChristmasDecor } from "./christmas";
+import { readRainyWindowMeta, SCENE_PY_FRAME_SECONDS } from "./meta";
 import { createRainWeather, createSnowWeather } from "./weather";
 
 type RoomLook = "rainy" | "christmas";
@@ -43,7 +43,7 @@ const LOOK_COLORS: Readonly<Record<RoomLook, LookColors>> = {
  * The room as both looks share it. The Christmas variant has its own palette and layer
  * PNGs (tools/scenes/rainy_window_christmas.py) but keeps every position and, apart from
  * `LOOK_COLORS`, every palette slot's role, so the same effect settings serve both. What
- * differs is the weather outside and, at Christmas, the fairy lights.
+ * differs is the weather outside and, at Christmas, the decorations (christmas.ts).
  */
 function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): SceneDefinition {
   return {
@@ -53,7 +53,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
       const scene = readRainyWindowMeta(meta);
       const colors = LOOK_COLORS[look];
       const weather = look === "rainy" ? createRainWeather(scene.glass) : createSnowWeather(scene.glass);
-      const fairyLights = look === "christmas" ? createFairyLights(meta) : undefined;
+      const christmas = look === "christmas" ? createChristmasDecor(meta) : undefined;
 
       // scene.py render_frame: light j is off when (j * 7 + frame // 12) % 23 == 0
       const windowLights = createWindowLights({
@@ -176,7 +176,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
             flicker: { depth: 0.32, periodSeconds: 4 },
           },
           // The bulbs sit on the garland and tree in room.png and light up whatever the lamp does.
-          ...(fairyLights ? [{ kind: "effect", effect: fairyLights } satisfies LayerSpec] : []),
+          ...(christmas ? [{ kind: "effect", effect: christmas.lights } satisfies LayerSpec] : []),
           { kind: "effect", effect: pullChain },
           { kind: "effect", effect: steam },
           { kind: "effect", effect: plantLeaves },
@@ -213,42 +213,18 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
             },
           },
           // Last, so the garland wins over the top of the panes it hangs across.
-          ...(fairyLights ? fairyLightHotspots(meta, fairyLights) : []),
+          ...(christmas?.hotspots ?? []),
         ],
         sounds: {
           // Mix level chosen with the rain sound prototype (masterGain).
           volume: 0.35,
-          sources: [...weather.sounds, lampSwitch],
+          sources: [...weather.sounds, lampSwitch, ...(christmas?.sounds ?? [])],
         },
         // Bottom-right corner of the dark floor, away from everything in the scene.
         overlay: { position: { x: 306, y: 168 }, color: 6, dimColor: 4 },
       };
     },
   };
-}
-
-/** The garland's and the tree's bulbs, as one string (their order in scene.json). */
-function createFairyLights(meta: SceneMeta): StringLights {
-  const { bulbs, bulbDimColors } = readChristmasMeta(meta);
-  return createStringLights({
-    bulbs,
-    dimColors: bulbDimColors,
-    patterns: ["twinkle", "chase", "breathe"],
-    chaseStepsPerSecond: 3,
-    breatheSeconds: 4,
-    // Slow, so the room stays calm: each bulb dips once every few seconds.
-    twinklesPerSecond: { min: 0.15, max: 0.4 },
-    seed: 32,
-  });
-}
-
-/** A click on the garland or the tree moves the lights on to their next blink pattern. */
-function fairyLightHotspots(meta: SceneMeta, lights: StringLights): Hotspot[] {
-  return ["tree", "garland"].map((id) => ({
-    id,
-    area: requireRect(meta, id),
-    onClick: () => lights.nextPattern(),
-  }));
 }
 
 export const rainyWindowChristmas = createRainyRoom({
