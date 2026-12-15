@@ -94,7 +94,7 @@ def draw_sky(px):
                 px[y][x] = 5
 
 
-def pine(px, cx, base_y, height, half_width, color_at):
+def pine(px, cx, base_y, height, half_width, color_at, stub_trunk=True):
     """A layered pine silhouette; `color_at(x, y)` gives each pixel's colour."""
     tiers = max(2, height // 14)
     top = base_y - height
@@ -105,6 +105,8 @@ def pine(px, cx, base_y, height, half_width, color_at):
         for x in range(cx - half, cx + half + 1):
             if 0 <= x < W and 0 <= y < H:
                 px[y][x] = color_at(x, y)
+    if not stub_trunk:
+        return
     trunk_h = max(2, height // 10)
     for y in range(base_y, base_y + trunk_h):
         for x in range(cx - max(1, half_width // 8), cx + max(1, half_width // 8) + 1):
@@ -120,27 +122,127 @@ def draw_far_trees(px, rng):
         x += rng.randint(5, 11)
 
 
-# Pines standing behind the campsite: (x, base_y, height, half_width). They grow taller
-# toward the edges and leave the middle low, so the campsite reads as a clearing the forest
-# closes in around while the fire and the sky over it stay open. Drawn before the tent so
-# the ones at the edges sit half-hidden behind it and the near pines.
-MID_TREES = [
-    (30, 114, 62, 20), (52, 110, 48, 16), (100, 108, 36, 12), (122, 107, 28, 9),
-    (206, 107, 28, 9), (226, 108, 38, 12), (246, 111, 52, 17), (270, 113, 66, 22),
-    (46, 128, 104, 24), (282, 132, 112, 26),
+# Tall pines around the clearing, seen from below their crowns so the trunks wall the
+# campsite in: (x, base_y, trunk_half_width, crown_bottom_y, crown_half_width). The crowns
+# run off the top of the picture; a crown_bottom_y near 0 leaves only the trunk in view.
+# Behind the fire they are slim spires, so stars and shooting stars still show between the
+# crowns; the crowns keep off the moon.
+# Behind the tent: thinner and shorter, standing back at the forest's edge.
+BACK_TREES = [
+    # furthest: slim trunks at the forest's edge, filling the gaps along the treeline
+    (20, 110, 1, 62, 12), (50, 108, 1, 66, 10), (82, 107, 1, 70, 9), (132, 105, 1, 82, 7),
+    (190, 105, 1, 82, 7), (214, 107, 1, 72, 9), (284, 110, 1, 62, 12), (312, 109, 1, 60, 12),
+    (2, 109, 1, 58, 12), (42, 107, 1, 64, 10), (62, 108, 1, 66, 10), (108, 106, 1, 74, 8),
+    (126, 105, 1, 80, 7), (196, 105, 1, 80, 7), (232, 108, 1, 68, 9), (276, 110, 1, 62, 10),
+    (304, 108, 1, 60, 12),
+    # behind the fire: slim spires, with sky showing between their crowns
+    (140, 105, 1, 80, 8), (150, 104, 1, 86, 7), (160, 104, 1, 78, 8), (170, 104, 1, 86, 7),
+    (180, 105, 1, 80, 8),
+    (8, 118, 2, 50, 18), (32, 114, 2, 58, 16), (96, 108, 1, 68, 10), (118, 106, 1, 76, 8),
+    (204, 106, 1, 76, 8), (224, 109, 1, 66, 11), (240, 113, 2, 58, 12), (296, 118, 2, 50, 18),
+    # a step nearer, at the clearing's edge
+    (88, 124, 2, 30, 16), (232, 122, 2, 24, 16), (300, 128, 3, 10, 20),
+    (70, 126, 2, 18, 20), (250, 128, 3, 12, 20),
+    (20, 130, 2, 22, 18), (112, 118, 2, 40, 12), (144, 110, 2, 56, 12), (178, 110, 2, 52, 12), (210, 116, 2, 40, 12), (278, 126, 2, 14, 16),
+    # nearer still: medium trunks at the sides of the clearing
+    (24, 150, 3, 6, 22), (238, 144, 3, 6, 20), (316, 152, 3, 6, 22),
 ]
-# The two big pines framing the picture, in front of everything else.
-NEAR_TREES = [(12, 150, 150, 34), (308, 146, 138, 30)]
+FRONT_TREES = [
+    (-4, 210, 7, 0, 26), (32, 205, 6, 0, 24), (296, 204, 5, 0, 22), (324, 210, 7, 0, 26),
+    (12, 200, 7, 26, 34), (50, 190, 4, 8, 24), (280, 186, 4, 10, 22), (306, 200, 6, 28, 30),
+]
 
 
-def firelit_pine_color(lit):
-    """Pine green, with the side facing the fire catching a little light."""
-    return lambda x, y: lit_or(x, y, lit, 15, [15, 16], [0.03])
+def rim_light(x, y):
+    """Firelight on an upright surface. A trunk faces the fire, so it catches light from
+    further off than the flat ground around it does."""
+    d = math.hypot(x - FIRE_X, (y - FIRE_Y) * LIGHT_SQUASH)
+    return max(0.0, 1 - d / (LIGHT_RADIUS * 1.7)) ** 1.5
 
 
-def draw_mid_trees(px, lit):
-    for x, base_y, height, half_width in MID_TREES:
-        pine(px, x, base_y, height, half_width, firelit_pine_color(lit))
+def tall_pine(px, cx, base_y, trunk_half, crown_bottom, crown_half, lit):
+    crown_height = crown_bottom + 40  # its tip sits well above the picture
+    pine(px, cx, crown_bottom, crown_height, crown_half,
+         lambda x, y: lit_or(x, y, lit, 15, [15, 16], [0.03]), stub_trunk=False)
+    toward_fire = 1 if FIRE_X > cx else -1
+    for y in range(max(0, crown_bottom - 2), min(H, base_y)):
+        # the trunk flares a little at the roots
+        half = trunk_half + (1 if base_y - y <= 2 else 0)
+        for dx in range(-half, half + 1):
+            x = cx + dx
+            if not 0 <= x < W:
+                continue
+            facing = dx * toward_fire  # how far round toward the fire this pixel is
+            if not lit or facing < 0:
+                c = 11
+            elif facing >= half - 1:
+                c = ramp(x, y, rim_light(x, y), [11, 12, 13, 14], [0.0, 0.12, 0.3])
+            else:
+                c = ramp(x, y, rim_light(x, y), [11, 12], [0.1])
+            px[y][x] = c
+
+
+def draw_trees(px, lit, trees):
+    for tree in trees:
+        tall_pine(px, *tree, lit)
+
+
+def draw_deep_forest(px, rng):
+    """Tall, slim pines crowded behind the treeline, so little sky shows below the crowns.
+    They stand a little lower toward the middle, and stay below the moon."""
+    x = -4
+    while x < W + 4:
+        toward_edge = min(1.0, abs(x - FIRE_X) / 130)
+        height = rng.randint(38, 54) + round(toward_edge * rng.randint(20, 50))
+        if MOON_X - MOON_R - 14 <= x <= MOON_X + MOON_R + 20:
+            height = min(height, HORIZON_Y + 2 - (MOON_Y + MOON_R + 4))
+        pine(px, x, HORIZON_Y + 2, height, max(4, height // 6), lambda _x, _y: 15)
+        x += rng.randint(3, 7)
+
+
+# Boughs reaching in over the clearing from both sides: (x, bottom_y, half_width). Their
+# tips are above the picture, so only the lowest tiers hang into view, framing an opening
+# over the fire and the moon.
+CANOPY = [
+    (-6, 44, 56), (36, 30, 46), (84, 16, 40), (128, 6, 34),
+    (204, 6, 30), (240, 10, 26), (300, 18, 36), (330, 46, 58),
+]
+
+
+def draw_canopy(px, lit):
+    for x, bottom, half_width in CANOPY:
+        pine(px, x, bottom, bottom + 60, half_width,
+             lambda x, y: lit_or(x, y, lit, 15, [15, 16], [0.03]), stub_trunk=False)
+
+
+# Undergrowth: (x, base_y, half_width, height). The back ones sit at the forest's edge,
+# drawn behind the tent; the front ones crowd the bottom corners.
+BACK_BUSHES = [
+    (6, 122, 14, 8), (40, 118, 12, 6), (98, 112, 10, 5), (124, 109, 8, 4),
+    (198, 109, 8, 4), (222, 113, 12, 6), (252, 131, 14, 8), (290, 124, 16, 8), (316, 128, 12, 7),
+    (24, 152, 14, 7), (70, 114, 10, 4), (144, 110, 8, 4), (162, 106, 10, 3), (178, 110, 8, 4), (112, 120, 8, 4), (210, 118, 9, 4), (240, 146, 12, 6),
+    (276, 130, 10, 5), (316, 154, 14, 8),
+]
+FRONT_BUSHES = [
+    (4, 182, 30, 16), (56, 184, 18, 10), (274, 186, 20, 11), (318, 182, 30, 18),
+]
+
+
+def bush(px, cx, base_y, half_width, height, lit):
+    """A low mound of fern and scrub with a ragged top."""
+    for x in range(cx - half_width, cx + half_width + 1):
+        if not 0 <= x < W:
+            continue
+        rise = math.sqrt(max(0.0, 1 - ((x - cx) / (half_width + 0.5)) ** 2))
+        jag = (x * 7 + cx) % 3  # fronds poking up out of the mound
+        top = base_y - round(height * rise) - (jag if rise > 0.3 else 0)
+        for y in range(max(0, top), min(H, base_y)):
+            px[y][x] = lit_or(x, y, lit, 15, [15, 16], [0.04])
+
+
+def draw_bushes(px, lit, bushes):
+    for b in bushes:
+        bush(px, *b, lit)
 
 
 def draw_ground(px, lit):
@@ -149,11 +251,6 @@ def draw_ground(px, lit):
         for x in range(W):
             unlit = 11 if dither(x, y, 0.3 + depth * 0.5) else 1
             px[y][x] = lit_or(x, y, lit, unlit, [unlit, 12, 13, 14], [0.08, 0.35, 0.65])
-
-
-def draw_near_trees(px, lit):
-    for x, base_y, height, half_width in NEAR_TREES:
-        pine(px, x, base_y, height, half_width, firelit_pine_color(lit))
 
 
 def draw_tent(px, lit):
@@ -263,13 +360,17 @@ def draw_scene(lit, rng):
     """The whole static picture, firelit (`lit`) or with the fire at its dimmest."""
     px = canvas(0)
     draw_sky(px)
+    draw_deep_forest(px, rng)
     draw_far_trees(px, rng)
     draw_ground(px, lit)
-    draw_mid_trees(px, lit)
+    draw_trees(px, lit, BACK_TREES)
+    draw_bushes(px, lit, BACK_BUSHES)
     draw_tent(px, lit)
     draw_fire_pit(px, lit)
     draw_firewood(px, lit)
-    draw_near_trees(px, lit)
+    draw_trees(px, lit, FRONT_TREES)
+    draw_bushes(px, lit, FRONT_BUSHES)
+    draw_canopy(px, lit)
     return px
 
 
