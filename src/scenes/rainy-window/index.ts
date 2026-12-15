@@ -33,7 +33,8 @@ export const rainyWindow: SceneDefinition = {
     });
 
     // Heavy rain in two depths: many short, slower streaks far away, and fewer long, fast
-    // ones close to the glass. Both drift left by a third of their fall like scene.py's
+    // ones close to the glass (counts sized for the 136×90 glass: about 70% of the area the
+    // scene had before it pulled back to show the room). Both drift left by a third of their fall like scene.py's
     // rain, but are faster, longer, fainter, and slant along their fall (scene.py's lean
     // the other way), so they no longer match its preview GIF.
     // One step up the blue-grey ramp: buildings (4) and sky (5, 6). 7 is not in the map, so
@@ -45,7 +46,7 @@ export const rainyWindow: SceneDefinition = {
     ]);
     const farRain = createRain({
       area: scene.glass,
-      dropCount: 120,
+      dropCount: 85,
       fallSpeeds: [6 / SCENE_PY_FRAME_SECONDS, 7 / SCENE_PY_FRAME_SECONDS],
       drift: -1 / 3,
       length: { min: 5, max: 8 },
@@ -55,7 +56,7 @@ export const rainyWindow: SceneDefinition = {
     });
     const nearRain = createRain({
       area: scene.glass,
-      dropCount: 60,
+      dropCount: 42,
       fallSpeeds: [8 / SCENE_PY_FRAME_SECONDS, 9 / SCENE_PY_FRAME_SECONDS, 10 / SCENE_PY_FRAME_SECONDS],
       drift: -1 / 3,
       length: { min: 10, max: 16 },
@@ -64,15 +65,16 @@ export const rainyWindow: SceneDefinition = {
       seed: 8,
     });
 
-    // scene.py render_frame: 14 droplets that cling or slide (0 / 0.5 / 1 px per frame),
-    // trails of up to 6 px, and 60 condensation dots, all only visible against the sky.
+    // scene.py render_frame: droplets that cling or slide (0 / 0.5 / 1 px per frame), trails
+    // of up to 6 px, and condensation dots, all only visible against the sky. scene.py has
+    // 14 and 60 of them; these are scaled down with the smaller glass.
     const droplets = createDroplets({
       panes: scene.panes,
       condensationArea: scene.glass,
-      ambientCount: 14,
+      ambientCount: 10,
       ambientSlideSpeeds: [0, 0, 0.5 / SCENE_PY_FRAME_SECONDS, 0.5 / SCENE_PY_FRAME_SECONDS, 1 / SCENE_PY_FRAME_SECONDS],
       maxTrailLength: 6,
-      condensationCount: 60,
+      condensationCount: 42,
       showsOver: new Set([5, 6]),
       colors: { body: 8, highlight: 9, rim: 7, trail: 7, condensation: 7 },
       // Clicked droplets: gather for a moment, then run down a little faster than the

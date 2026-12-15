@@ -31,18 +31,33 @@ PAL = [
 ]
 
 
-# window geometry
-WX0, WY0, WX1, WY1 = 40, 16, 220, 128     # outer frame
-GX0, GY0, GX1, GY1 = 46, 22, 214, 122     # glass
-MX = 128  # vertical mullion x
-MY = 70   # horizontal mullion y
-DESK_Y = 130
-LAMP_X = 268
+# Room layout. The view is pulled back from the window so the whole corner of the room
+# shows: ceiling, a calendar on the wall, a shelf above the lamp, a desk on legs and the
+# floor with a rug. The floor is left clear on the left for things to stand on later.
+CEILING_Y = 6           # bottom of the ceiling band
+BASEBOARD_Y = 144       # top of the baseboard; the floor starts 4 px below
+FLOOR_Y = BASEBOARD_Y + 4
+DESK_Y = 122            # desk top surface
+DESK_X0, DESK_X1 = 58, 302
+DESK_LEG_BOTTOM = 158   # legs end on the floor a little in front of the baseboard
+
+# window geometry (the sill sits just above the desk, as before)
+WX0, WY0, WX1, WY1 = 84, 18, 232, DESK_Y - 2   # outer frame
+GX0, GY0, GX1, GY1 = 90, 24, 226, DESK_Y - 8   # glass
+MX = 158  # vertical mullion x
+MY = 66   # horizontal mullion y
+
+LAMP_X = 274
+SHADE_TOP_Y = 72        # the shade is 19 px tall; its lit rim is its last row
+SHADE_RIM_Y = SHADE_TOP_Y + 18
 PULL_X = LAMP_X + 9     # pull chain, inside the shade's right half so the lamp's hit area covers it
-PULL_TOP_Y = 99         # first chain pixel, just below the shade's rim
-PULL_KNOB_Y = 112       # top of the knob at the chain's end
-PLANT_X = 22
-MUG_X = 178
+PULL_TOP_Y = SHADE_RIM_Y + 1    # first chain pixel, just below the shade's rim
+PULL_KNOB_Y = PULL_TOP_Y + 13   # top of the knob at the chain's end
+PLANT_X = 70
+MUG_X = 202
+
+CAL_X0, CAL_Y0, CAL_X1, CAL_Y1 = 16, 30, 48, 70  # calendar paper
+SHELF_X0, SHELF_X1, SHELF_Y = 246, 310, 44       # wall shelf above the lamp (top of the board)
 
 
 def draw_wall(lamp_on):
@@ -59,7 +74,7 @@ def draw_wall(lamp_on):
         return px
 
     # lamp glow on wall
-    gx, gy = LAMP_X, 92
+    gx, gy = LAMP_X, SHADE_TOP_Y + 12
     for y in range(H):
         for x in range(W):
             d = math.hypot((x - gx) * 0.85, y - gy)
@@ -114,7 +129,11 @@ def build_outside(rng):
 
 
 def draw_room(px, lamp_on):
-    """Everything in front of the outside view: frame, desk, lamp, plant pot, mug, books."""
+    """Everything in front of the outside view: room shell, window frame, furniture."""
+    draw_ceiling_and_floor(px)
+    draw_calendar(px)
+    draw_shelf(px)
+
     # window frame
     rect(px, WX0, WY0, WX1, GY0, 4)
     rect(px, WX0, GY1, WX1, WY1, 4)
@@ -131,36 +150,21 @@ def draw_room(px, lamp_on):
     rect(px, WX0 - 2, WY1 - 2, WX1 + 2, WY1, 5)  # sill lip
     rect(px, WX0 - 2, WY1, WX1 + 2, WY1 + 1, 1)
 
-    # desk
-    rect(px, 0, DESK_Y, W, DESK_Y + 2, 12)
-    rect(px, 0, DESK_Y + 2, W, DESK_Y + 9, 11)
-    rect(px, 0, DESK_Y + 9, W, DESK_Y + 10, 10)
-    rect(px, 0, DESK_Y + 10, W, H, 0)
-    for y in range(DESK_Y + 10, H):
-        for x in range(W):
-            if dither(x, y, 0.25):
-                px[y][x] = 1
-    # warm light pooling on desk under lamp
-    if lamp_on:
-        for y in range(DESK_Y, DESK_Y + 9):
-            for x in range(W):
-                d = abs(x - LAMP_X)
-                if d < 60 and dither(x, y, (1 - d / 60) * 0.8):
-                    px[y][x] = 12 if px[y][x] == 11 else (14 if d < 20 and y < DESK_Y + 2 else px[y][x])
+    draw_desk(px, lamp_on)
 
     # lamp (when off, the shade and rim are one palette step darker)
     shade, shade_edge, rim = (13, 12, 14) if lamp_on else (12, 11, 12)
     rect(px, LAMP_X - 8, DESK_Y - 3, LAMP_X + 8, DESK_Y, 3)       # base
     rect(px, LAMP_X - 8, DESK_Y - 3, LAMP_X + 8, DESK_Y - 2, 5)
-    rect(px, LAMP_X - 1, 98, LAMP_X + 1, DESK_Y - 3, 4)           # stem
-    for i, yy in enumerate(range(80, 99)):                        # shade (trapezoid)
+    rect(px, LAMP_X - 1, SHADE_RIM_Y, LAMP_X + 1, DESK_Y - 3, 4)  # stem
+    for i, yy in enumerate(range(SHADE_TOP_Y, SHADE_RIM_Y + 1)):  # shade (trapezoid)
         half = 9 + i // 2
         for xx in range(LAMP_X - half, LAMP_X + half):
             px[yy][xx] = shade if xx < LAMP_X + half - 3 else shade_edge
         px[yy][LAMP_X - half] = shade_edge
-    rect(px, LAMP_X - 18, 98, LAMP_X + 18, 99, rim)               # lit rim
+    rect(px, LAMP_X - 18, SHADE_RIM_Y, LAMP_X + 18, SHADE_RIM_Y + 1, rim)  # lit rim
 
-    # plant (left)
+    # plant (left end of the desk)
     rect(px, PLANT_X - 8, DESK_Y - 14, PLANT_X + 8, DESK_Y, 11)
     rect(px, PLANT_X - 9, DESK_Y - 16, PLANT_X + 9, DESK_Y - 13, 12)
     rect(px, PLANT_X + 4, DESK_Y - 13, PLANT_X + 8, DESK_Y, 10)
@@ -176,11 +180,149 @@ def draw_room(px, lamp_on):
     px[DESK_Y - 5][MUG_X + 8] = 7
     rect(px, MUG_X - 8, DESK_Y, MUG_X + 8, DESK_Y + 1, 10)        # contact shadow
 
-    # books stack near lamp
-    rect(px, 226, DESK_Y - 6, 250, DESK_Y, 5)
-    rect(px, 228, DESK_Y - 10, 248, DESK_Y - 6, 3)
-    rect(px, 226, DESK_Y - 6, 250, DESK_Y - 5, 6)
-    rect(px, 228, DESK_Y - 10, 248, DESK_Y - 9, 4)
+    # books stack between the window and the lamp
+    rect(px, 234, DESK_Y - 6, 256, DESK_Y, 5)
+    rect(px, 236, DESK_Y - 10, 254, DESK_Y - 6, 3)
+    rect(px, 234, DESK_Y - 6, 256, DESK_Y - 5, 6)
+    rect(px, 236, DESK_Y - 10, 254, DESK_Y - 9, 4)
+
+
+def draw_ceiling_and_floor(px):
+    """Ceiling band with a moulding, baseboard, and a plank floor with a rug."""
+    rect(px, 0, 0, W, CEILING_Y, 1)
+    for y in range(CEILING_Y):
+        for x in range(W):
+            if dither(x, y, 1 - y / CEILING_Y):
+                px[y][x] = 0
+    rect(px, 0, CEILING_Y, W, CEILING_Y + 1, 3)       # moulding catches a little light
+    rect(px, 0, CEILING_Y + 1, W, CEILING_Y + 2, 1)   # and casts a thin shadow
+
+    rect(px, 0, BASEBOARD_Y, W, FLOOR_Y, 2)
+    rect(px, 0, BASEBOARD_Y, W, BASEBOARD_Y + 1, 3)
+
+    # planks: rows getting taller toward the viewer, staggered seams, darker further down
+    # and to the right so the speaker and next-scene buttons stay easy to read there
+    y, row, height = FLOOR_Y, 0, 4
+    while y < H:
+        bottom = min(H, y + height)
+        # long planks, seams further apart toward the viewer, staggered row to row
+        spacing = 72 + row * 12
+        offset = (row * 37) % spacing
+        for yy in range(y, bottom):
+            for x in range(W):
+                dark = (yy - FLOOR_Y) / (H - FLOOR_Y) * 0.6 + x / W * 0.3
+                px[yy][x] = 0 if dither(x, yy, dark) else 10
+        rect(px, 0, y, W, y + 1, 0)                   # seam between rows
+        for x in range(offset, W, spacing):
+            rect(px, x, y, x + 1, bottom, 0)          # seams between planks
+        y, row, height = bottom, row + 1, height + 2
+    rect(px, 0, FLOOR_Y, W, FLOOR_Y + 1, 0)          # shadow under the baseboard
+
+    # rug under the desk, in the room's blue-greys so it does not compete with the lamp
+    rx0, rx1, ry0, ry1 = 92, 248, 160, 175
+    for yy in range(ry0, ry1):
+        inset = (ry1 - yy) // 3                        # narrower at the back: lies flat on the floor
+        for xx in range(rx0 + inset, rx1 - inset):
+            border = yy in (ry0 + 2, ry1 - 3) or xx in (rx0 + inset + 3, rx1 - inset - 4)
+            if border:
+                px[yy][xx] = 5
+            elif (xx // 4 + yy // 2) % 2 and dither(xx, yy, 0.5):
+                px[yy][xx] = 4
+            else:
+                px[yy][xx] = 3
+    for yy in range(ry0 + 1, ry1, 2):                  # fringe at both ends
+        inset = (ry1 - yy) // 3
+        px[yy][rx0 + inset - 1] = 6
+        px[yy][rx1 - inset] = 6
+
+
+def draw_desk(px, lamp_on):
+    """Desk top and apron on two legs, with its shadow on the wall and floor below."""
+    # shadow under the desk, falling on the wall, baseboard and floor between the legs
+    for y in range(DESK_Y + 10, DESK_LEG_BOTTOM):
+        for x in range(DESK_X0 + 4, DESK_X1 - 4):
+            if dither(x, y, 0.55 - (y - DESK_Y - 10) / 80):
+                px[y][x] = 0
+
+    rect(px, DESK_X0, DESK_Y, DESK_X1, DESK_Y + 2, 12)
+    rect(px, DESK_X0, DESK_Y + 2, DESK_X1, DESK_Y + 9, 11)
+    rect(px, DESK_X0, DESK_Y + 9, DESK_X1, DESK_Y + 10, 10)
+    for leg_x in (DESK_X0 + 4, DESK_X1 - 8):
+        rect(px, leg_x, DESK_Y + 10, leg_x + 4, DESK_LEG_BOTTOM, 11)
+        rect(px, leg_x + 3, DESK_Y + 10, leg_x + 4, DESK_LEG_BOTTOM, 10)
+        rect(px, leg_x - 1, DESK_LEG_BOTTOM, leg_x + 5, DESK_LEG_BOTTOM + 1, 0)  # on the floor
+
+    # warm light pooling on the desk under the lamp
+    if lamp_on:
+        for y in range(DESK_Y, DESK_Y + 9):
+            for x in range(DESK_X0, DESK_X1):
+                d = abs(x - LAMP_X)
+                if d < 60 and dither(x, y, (1 - d / 60) * 0.8):
+                    px[y][x] = 12 if px[y][x] == 11 else (14 if d < 20 and y < DESK_Y + 2 else px[y][x])
+
+
+# 3x5 digits for the calendar's month
+DIGITS = {
+    "1": ["010", "110", "010", "010", "111"],
+    "2": ["110", "001", "010", "100", "111"],
+}
+
+
+def draw_calendar(px):
+    """A wall calendar open at December, hung from a nail by a string."""
+    nail_x, nail_y = (CAL_X0 + CAL_X1) // 2, CAL_Y0 - 5
+    for i in range(1, 5):                              # string to both top corners
+        px[nail_y + i][nail_x - i * 3] = 5
+        px[nail_y + i][nail_x + i * 3 - 1] = 5
+    px[nail_y][nail_x] = 6
+
+    rect(px, CAL_X0 + 1, CAL_Y0 + 1, CAL_X1 + 1, CAL_Y1 + 1, 1)  # shadow on the wall
+    rect(px, CAL_X0, CAL_Y0, CAL_X1, CAL_Y1, 9)
+    rect(px, CAL_X1 - 1, CAL_Y0, CAL_X1, CAL_Y1, 8)
+    rect(px, CAL_X0, CAL_Y1 - 1, CAL_X1, CAL_Y1, 8)
+
+    # header band with "12"
+    rect(px, CAL_X0, CAL_Y0, CAL_X1, CAL_Y0 + 9, 12)
+    for i, ch in enumerate("12"):
+        for dy, row in enumerate(DIGITS[ch]):
+            for dx, bit in enumerate(row):
+                if bit == "1":
+                    px[CAL_Y0 + 2 + dy][(CAL_X0 + CAL_X1) // 2 - 4 + i * 4 + dx] = 9
+    for x in (CAL_X0 + 4, CAL_X1 - 5):                 # binding rings
+        px[CAL_Y0][x] = 4
+
+    # day grid: December 2026 starts on a Tuesday; Sundays in the warm accent
+    first_column = 2
+    for day in range(31):
+        cell = first_column + day
+        col, week = cell % 7, cell // 7
+        x = CAL_X0 + 3 + col * 4
+        y = CAL_Y0 + 12 + week * 5
+        color = 12 if col == 0 else 6
+        px[y][x] = px[y][x + 1] = color
+
+
+def draw_shelf(px):
+    """Wall shelf above the lamp with books and a small jar."""
+    # books standing on the shelf (bottom at SHELF_Y), varied heights
+    x = SHELF_X0 + 4
+    for width, height, color in ((4, 14, 15), (3, 12, 5), (4, 15, 11), (3, 11, 3), (4, 13, 16)):
+        rect(px, x, SHELF_Y - height, x + width, SHELF_Y, color)
+        rect(px, x, SHELF_Y - height, x + 1, SHELF_Y, 1)  # gap between spines
+        x += width
+    rect(px, x + 1, SHELF_Y - 10, x + 4, SHELF_Y, 4)       # a short one set a little apart
+    # small jar
+    jx = SHELF_X1 - 16
+    rect(px, jx, SHELF_Y - 9, jx + 8, SHELF_Y, 7)
+    rect(px, jx + 5, SHELF_Y - 9, jx + 8, SHELF_Y, 6)
+    rect(px, jx + 1, SHELF_Y - 11, jx + 7, SHELF_Y - 9, 11)
+    # board and brackets
+    rect(px, SHELF_X0, SHELF_Y, SHELF_X1, SHELF_Y + 1, 12)
+    rect(px, SHELF_X0, SHELF_Y + 1, SHELF_X1, SHELF_Y + 3, 11)
+    rect(px, SHELF_X0, SHELF_Y + 3, SHELF_X1, SHELF_Y + 4, 1)
+    for bx in (SHELF_X0 + 6, SHELF_X1 - 8):
+        for i in range(6):
+            rect(px, bx, SHELF_Y + 3 + i, bx + 2 - (i // 3), SHELF_Y + 4 + i, 4)
 
 
 def draw_pull_chain(px, lamp_on):
@@ -337,7 +479,7 @@ def scene_meta(lit):
         "windowLightOffColor": 4,
         "rects": {
             # hit areas, slightly larger than the drawn object
-            "lamp": rect_json(LAMP_X - 18, 80, LAMP_X + 18, DESK_Y),
+            "lamp": rect_json(LAMP_X - 18, SHADE_TOP_Y, LAMP_X + 18, DESK_Y),
             "mug": rect_json(MUG_X - 8, DESK_Y - 14, MUG_X + 10, DESK_Y + 1),
         },
         "points": {
