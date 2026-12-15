@@ -46,7 +46,7 @@ export const campfire: SceneDefinition = {
       seed: 21,
     });
 
-    // Every minute or so, unannounced. Brief and silent, like the real thing: catching one
+    // Every half minute or so, unannounced. Brief and silent, like the real thing: catching one
     // is a small reward for looking up from the fire.
     const shootingStars = createShootingStars({
       startArea: { x: 10, y: 4, w: 300, h: 40 },
@@ -57,7 +57,7 @@ export const campfire: SceneDefinition = {
       distance: { min: 35, max: 70 },
       tailLength: 12,
       angleDegrees: { min: 15, max: 35 },
-      gapSeconds: { min: 15, mean: 45 },
+      gapSeconds: { min: 10, mean: 30 },
       seed: 26,
     });
 
