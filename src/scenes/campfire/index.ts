@@ -2,6 +2,7 @@ import { requirePoint, requireRect } from "../../engine/assets";
 import type { SceneDefinition } from "../../engine/types";
 import { createFlame } from "../../effects/flame";
 import { createRisingParticles } from "../../effects/risingParticles";
+import { createShootingStars } from "../../effects/shootingStars";
 import { createTwinklingStars } from "../../effects/twinklingStars";
 import { createCrickets } from "../../sounds/crickets";
 import { createFireCrackle } from "../../sounds/fireCrackle";
@@ -43,6 +44,21 @@ export const campfire: SceneDefinition = {
       dimColor: DIM_STAR,
       cyclesPerSecond: { min: 0.05, max: 0.25 },
       seed: 21,
+    });
+
+    // Every minute or so, unannounced. Brief and silent, like the real thing: catching one
+    // is a small reward for looking up from the fire.
+    const shootingStars = createShootingStars({
+      startArea: { x: 10, y: 4, w: 300, h: 40 },
+      skyColors: scene.skyColors,
+      // Bright head, fading through the dim stars' blue to the palest night tone.
+      colors: [MOON, DIM_STAR, SMOKE_LIGHT],
+      speed: { min: 110, max: 170 },
+      distance: { min: 35, max: 70 },
+      tailLength: 12,
+      angleDegrees: { min: 15, max: 35 },
+      gapSeconds: { min: 15, mean: 45 },
+      seed: 26,
     });
 
     // Behind the flames: starts at their tips and drifts off slowly to the right.
@@ -203,6 +219,7 @@ export const campfire: SceneDefinition = {
         { kind: "image", src: "base.png" },
         // Right after the picture, so stars hidden behind trees are already covered by it.
         { kind: "effect", effect: stars },
+        { kind: "effect", effect: shootingStars },
         // Firelight on the ground, tent, stones and trees. It never goes out; the flicker
         // keeps dropping a share of the lit pixels back to the dim picture. Deeper and
         // quicker than the lamp's, since a fire is far less steady than a bulb.
