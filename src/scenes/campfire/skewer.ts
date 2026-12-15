@@ -35,7 +35,7 @@ export interface SkewerOptions {
 }
 
 export interface Skewer extends Effect {
-  /** Where a click reaches the skewer; changes as it moves (see HANDLE_SHARE). */
+  /** Where a click reaches the skewer: the whole stick and marshmallow, wherever it is. */
   readonly area: Rect;
   /** Holds it out to the fire, or brings it back (blowing it out if it burns). */
   click(): void;
@@ -43,11 +43,6 @@ export interface Skewer extends Effect {
   setHeat(intensity: number): void;
 }
 
-/**
- * While the skewer is held out (or moving), only this share of the stick from the ground up
- * is clickable. The rest, and the marshmallow, are over the fire, where a click pokes it.
- */
-const HANDLE_SHARE = 0.4;
 /** Extra pixels around the stick that still count as a hit; it is thin to aim for. */
 const HIT_MARGIN = 3;
 /** Roasted less than this when brought back, it is not worth eating yet and stays on. */
@@ -121,14 +116,16 @@ export function createSkewer(options: SkewerOptions): Skewer {
 
   return {
     get area() {
-      if (swing === 0 && !heldOut) return boundsOf(base, tipAt(1));
-      return boundsOf(base, tipAt(HANDLE_SHARE));
+      // The marshmallow itself is the natural thing to click to take it out of the fire, so
+      // the whole skewer counts even where it overlaps the fire's area (the scene lists it
+      // after the fire, so it wins there).
+      return boundsOf(base, tipAt(1));
     },
 
     click() {
-      // Busy moving, or the hand is full with one about to be eaten.
-      if (swing !== 0 && swing !== 1) return;
+      // The hand is full with one about to be eaten.
       if (marshmallow.kind !== "ready") return;
+      // Also allowed mid-swing: a change of mind turns the stick around where it is.
       heldOut = !heldOut;
       // Brought back while burning: blown out, charred as it is.
       if (!heldOut) burning = false;

@@ -41,11 +41,11 @@ MOON_X, MOON_Y, MOON_R = 262, 28, 8
 # in the ground left of the fire and tips over to hold the marshmallow at the flame's edge.
 # The stick is rigid: its length is base -> held-out tip, and the rest tip only sets the
 # direction it stands in.
-# Sized to the fire ring (about 7 stones across): a stick roughly three stones long, stuck in
-# just outside the ring's left end.
-SKEWER_BASE = (131, 147)      # where the stick meets the ground; it pivots here
-SKEWER_REST_TIP = (134, 126)  # marshmallow while the skewer stands
-SKEWER_OUT_TIP = (148, 133)   # marshmallow while held out, at the left edge of the flame
+# Sized to the fire ring (about 7 stones across): a stick a little over two stones long,
+# stuck in right against the ring's left end.
+SKEWER_BASE = (134, 145)      # where the stick meets the ground; it pivots here
+SKEWER_REST_TIP = (136, 129)  # marshmallow while the skewer stands
+SKEWER_OUT_TIP = (145, 133)   # marshmallow while held out, just off the left edge of the flame so it stays visible
 STATIC_SEED = 11
 STAR_COUNT = 70
 SKY_COLORS = {0, 1, 2}   # stars only show over these (not over trees or the moon)
