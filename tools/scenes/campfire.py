@@ -120,6 +120,29 @@ def draw_far_trees(px, rng):
         x += rng.randint(5, 11)
 
 
+# Pines standing behind the campsite: (x, base_y, height, half_width). They grow taller
+# toward the edges and leave the middle low, so the campsite reads as a clearing the forest
+# closes in around while the fire and the sky over it stay open. Drawn before the tent so
+# the ones at the edges sit half-hidden behind it and the near pines.
+MID_TREES = [
+    (30, 114, 62, 20), (52, 110, 48, 16), (100, 108, 36, 12), (122, 107, 28, 9),
+    (206, 107, 28, 9), (226, 108, 38, 12), (246, 111, 52, 17), (270, 113, 66, 22),
+    (46, 128, 104, 24), (282, 132, 112, 26),
+]
+# The two big pines framing the picture, in front of everything else.
+NEAR_TREES = [(12, 150, 150, 34), (308, 146, 138, 30)]
+
+
+def firelit_pine_color(lit):
+    """Pine green, with the side facing the fire catching a little light."""
+    return lambda x, y: lit_or(x, y, lit, 15, [15, 16], [0.03])
+
+
+def draw_mid_trees(px, lit):
+    for x, base_y, height, half_width in MID_TREES:
+        pine(px, x, base_y, height, half_width, firelit_pine_color(lit))
+
+
 def draw_ground(px, lit):
     for y in range(HORIZON_Y, H):
         depth = (y - HORIZON_Y) / (H - HORIZON_Y)
@@ -129,11 +152,8 @@ def draw_ground(px, lit):
 
 
 def draw_near_trees(px, lit):
-    def color_at(x, y):
-        # the side facing the fire catches a little light
-        return lit_or(x, y, lit, 15, [15, 16], [0.03])
-    pine(px, 12, 150, 150, 34, color_at)
-    pine(px, 308, 146, 138, 30, color_at)
+    for x, base_y, height, half_width in NEAR_TREES:
+        pine(px, x, base_y, height, half_width, firelit_pine_color(lit))
 
 
 def draw_tent(px, lit):
@@ -245,6 +265,7 @@ def draw_scene(lit, rng):
     draw_sky(px)
     draw_far_trees(px, rng)
     draw_ground(px, lit)
+    draw_mid_trees(px, lit)
     draw_tent(px, lit)
     draw_fire_pit(px, lit)
     draw_firewood(px, lit)
