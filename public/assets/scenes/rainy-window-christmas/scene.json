@@ -316,7 +316,7 @@
       "color": 13
     }
   ],
-  "windowLightOffColor": 4,
+  "windowLightOffColor": 1,
   "rects": {
     "lamp": {
       "x": 256,

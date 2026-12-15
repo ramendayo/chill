@@ -65,7 +65,12 @@ class Look:
     """What a variant of the room changes. The plain rainy room changes nothing; the
     Christmas variant (rainy_window_christmas.py) overrides these."""
 
-    snow_caps = False  # snow on the roofs outside
+    # Palette slots of the view outside: the sky fades from `sky_top` to `sky_horizon`
+    # going down, behind far then near buildings. Lit windows are drawn on the near ones.
+    sky_top, sky_horizon = 6, 5
+    far_building, near_building = 5, 4
+    # Snow on the roofs: (far roof, near roof's top row, near roof's second row), or None.
+    snow_caps = None
 
     def decorate_room(self, px):
         """Draws over the finished room (both lamp states, so it ends up in room.png)."""
@@ -114,16 +119,17 @@ def draw_wall(lamp_on):
     return px
 
 
-def build_outside(rng, snow_caps=False):
+def build_outside(rng, look=PLAIN):
     """Sky and buildings seen through the glass. Returns ({(x, y): color}, lit windows).
 
-    `snow_caps` only adds pixels, never random draws, so both looks get the same town."""
+    The look only picks colours, never random draws, so every look gets the same town."""
+    caps = look.snow_caps
     # sky (gradient, lighter near horizon) + far/near buildings
     sky = {}
     for y in range(GY0, GY1):
         for x in range(GX0, GX1):
             t = (y - GY0) / (GY1 - GY0)
-            sky[(x, y)] = 6 if not dither(x, y, t * 1.1) else 5
+            sky[(x, y)] = look.sky_horizon if dither(x, y, t * 1.1) else look.sky_top
     # far buildings
     x = GX0
     while x < GX1:
@@ -131,7 +137,7 @@ def build_outside(rng, snow_caps=False):
         h = rng.randint(18, 40)
         for yy in range(GY1 - h, GY1):
             for xx in range(x, min(x + w, GX1)):
-                sky[(xx, yy)] = 6 if snow_caps and yy == GY1 - h else 5
+                sky[(xx, yy)] = caps[0] if caps and yy == GY1 - h else look.far_building
         x += w + rng.randint(0, 3)
     # near buildings with lit windows
     lit = []
@@ -142,9 +148,9 @@ def build_outside(rng, snow_caps=False):
         top = GY1 - h
         for yy in range(top, GY1):
             for xx in range(max(x, GX0), min(x + w, GX1)):
-                sky[(xx, yy)] = 4
-                if snow_caps and yy < top + 2:
-                    sky[(xx, yy)] = 9 if yy == top else 8
+                sky[(xx, yy)] = look.near_building
+                if caps and yy < top + 2:
+                    sky[(xx, yy)] = caps[1] if yy == top else caps[2]
         for yy in range(top + 3, GY1 - 1, 4):
             for xx in range(x + 2, x + w - 2, 4):
                 if GX0 <= xx < GX1 - 1 and rng.random() < 0.3:
@@ -369,12 +375,13 @@ def draw_pull_chain(px, lamp_on):
 def build_static(rng, lamp_on=True, look=PLAIN):
     """Flattened static frame (wall, outside, room) used by the preview."""
     px = draw_wall(lamp_on)
-    sky, lit = build_outside(rng, look.snow_caps)
+    sky, lit = build_outside(rng, look)
     for (x, y), c in sky.items():
         px[y][x] = c
     draw_room(px, lamp_on)
-    look.decorate_room(px)
+    # before decorating, so a look that recolours the room recolours the chain with it
     draw_pull_chain(px, lamp_on)
+    look.decorate_room(px)
     return px, sky, lit
 
 
@@ -510,7 +517,7 @@ def scene_meta(lit, palette, look=PLAIN):
         "windowLights": [
             {"x": x, "y": y, "w": 2, "h": 1, "color": look.window_light_color(c)} for x, y, c in lit
         ],
-        "windowLightOffColor": 4,
+        "windowLightOffColor": look.near_building,
         "rects": {
             # hit areas, slightly larger than the drawn object
             "lamp": rect_json(LAMP_X - 18, SHADE_TOP_Y, LAMP_X + 18, DESK_Y),
@@ -535,14 +542,14 @@ def scene_meta(lit, palette, look=PLAIN):
 def export(out_dir, palette=PAL, look=PLAIN):
     """Writes the layers in `palette`. The Christmas variant (rainy_window_christmas.py)
     reuses this with its own palette and look, so both share every position in scene.json."""
-    sky, lit = build_outside(random.Random(STATIC_SEED), look.snow_caps)
+    sky, lit = build_outside(random.Random(STATIC_SEED), look)
 
     outside = canvas()
     for (x, y), c in sky.items():
         outside[y][x] = c
     # lit windows are drawn (and flickered) by the web version
     for x, y, _ in lit:
-        outside[y][x] = outside[y][x + 1] = 4
+        outside[y][x] = outside[y][x + 1] = look.near_building
 
     room, glow_on, glow_off = split_by_lamp(room_layer(sky, True, look), room_layer(sky, False, look))
 

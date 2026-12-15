@@ -19,20 +19,30 @@ interface RainyRoomOptions {
   readonly calendarSwitchesTo: string;
 }
 
-/**
- * Slot 7 is a pale grey in the rainy room but red at Christmas: the room hardly used it, so
- * tools/scenes/rainy_window_christmas.py gives it to the decorations. Effects that draw in
- * it take a neighbouring grey there instead.
- */
-const PALE_GREY: Readonly<Record<RoomLook, { readonly onGlass: PaletteIndex; readonly faint: PaletteIndex }>> = {
-  rainy: { onGlass: 7, faint: 7 },
-  christmas: { onGlass: 8, faint: 6 },
+/** Palette slots whose role differs between the looks (see tools/scenes/rainy_window_christmas.py). */
+interface LookColors {
+  /** Droplet rims and trails, and condensation: a little lighter than the sky behind. */
+  readonly onGlass: PaletteIndex;
+  /**
+   * The end of the steam and the chain's shading. Slot 7 in the rainy room, but that is
+   * red at Christmas (the room hardly used it, so the decorations get it).
+   */
+  readonly faint: PaletteIndex;
+  /** The sky seen through the glass: a rainy evening, or a snowy night at Christmas. */
+  readonly sky: ReadonlySet<PaletteIndex>;
+}
+
+const LOOK_COLORS: Readonly<Record<RoomLook, LookColors>> = {
+  rainy: { onGlass: 7, faint: 7, sky: new Set([5, 6]) },
+  // The night sky shares its darkest slot with the nearest buildings, so droplets show
+  // against those too: still only ever on the glass.
+  christmas: { onGlass: 4, faint: 6, sky: new Set([1, 3]) },
 };
 
 /**
  * The room as both looks share it. The Christmas variant has its own palette and layer
  * PNGs (tools/scenes/rainy_window_christmas.py) but keeps every position and, apart from
- * `PALE_GREY`, every palette slot's role, so the same effect settings serve both. What
+ * `LOOK_COLORS`, every palette slot's role, so the same effect settings serve both. What
  * differs is the weather outside and, at Christmas, the fairy lights.
  */
 function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): SceneDefinition {
@@ -41,7 +51,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
     assetDir: `assets/scenes/${id}`,
     setup: (meta) => {
       const scene = readRainyWindowMeta(meta);
-      const paleGrey = PALE_GREY[look];
+      const colors = LOOK_COLORS[look];
       const weather = look === "rainy" ? createRainWeather(scene.glass) : createSnowWeather(scene.glass);
       const fairyLights = look === "christmas" ? createFairyLights(meta) : undefined;
 
@@ -64,13 +74,13 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
         ambientSlideSpeeds: [0, 0, 0.5 / SCENE_PY_FRAME_SECONDS, 0.5 / SCENE_PY_FRAME_SECONDS, 1 / SCENE_PY_FRAME_SECONDS],
         maxTrailLength: 6,
         condensationCount: 42,
-        showsOver: new Set([5, 6]),
+        showsOver: colors.sky,
         colors: {
           body: 8,
           highlight: 9,
-          rim: paleGrey.onGlass,
-          trail: paleGrey.onGlass,
-          condensation: paleGrey.onGlass,
+          rim: colors.onGlass,
+          trail: colors.onGlass,
+          condensation: colors.onGlass,
         },
         // Clicked droplets: gather for a moment, then run down a little faster than the
         // quickest ambient droplet so the reaction is easy to notice.
@@ -96,7 +106,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
         colors: [
           { belowPhase: 5, color: 9 },
           { belowPhase: 9, color: 8 },
-          { belowPhase: 12, color: paleGrey.faint },
+          { belowPhase: 12, color: colors.faint },
         ],
         fadeSeconds: 10,
       });
@@ -125,7 +135,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
         knob: requirePoint(meta, "pullChainKnob"),
         knobSize: { w: 2, h: 3 },
         colors: {
-          lit: { link: 8, linkDark: paleGrey.faint, knob: 13 },
+          lit: { link: 8, linkDark: colors.faint, knob: 13 },
           unlit: { link: 6, linkDark: 5, knob: 11 },
         },
         initiallyLit: true,

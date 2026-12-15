@@ -29,7 +29,7 @@ PAL = [
     (38, 42, 70),    # 2 wall
     (54, 60, 94),    # 3
     (78, 88, 122),   # 4
-    (108, 120, 150), # 5 snowy sky, lit by the town
+    (108, 120, 150), # 5
     (140, 152, 176), # 6
     (196, 52, 60),   # 7 red (ornaments, ribbons, stocking)
     (206, 214, 226), # 8 snow shade
@@ -58,7 +58,11 @@ GARLAND_SWAGS = 3
 
 
 class Christmas(room.Look):
-    snow_caps = True
+    # Night: a deep sky that only the town lightens a little near the horizon, buildings
+    # standing dark against it, so their windows and the snow on their roofs stand out.
+    sky_top, sky_horizon = 1, 3
+    far_building, near_building = 2, 1
+    snow_caps = (4, 8, 5)
 
     def __init__(self):
         self.bulbs = []  # (x, y, colour), filled in while decorating
@@ -117,8 +121,10 @@ def draw_frost(px):
                     if d >= radius:
                         continue
                     t = (1 - d / radius) ** 1.5
-                    if dither(x * 3 + y, y * 2 + x, t * 1.4):
-                        px[y][x] = 9 if t > 0.45 else 8
+                    # sparse and mostly in the shade colour: against the night sky
+                    # anything denser reads as lumps of snow rather than frost
+                    if dither(x * 3 + y, y * 2 + x, t):
+                        px[y][x] = 9 if t > 0.6 else 8
                         break
 
 
@@ -238,11 +244,10 @@ def export(out_dir):
 def preview(out_dir):
     """A still with the bulbs lit and some snow, as the web version draws them."""
     base, _, _ = room.build_static(random.Random(room.STATIC_SEED), look=LOOK)
-    merge_grey_into_snow_shade(base)  # the pull chain is drawn after decorating, in grey 7
     rng = random.Random(3)
     for _ in range(90):
         x, y = rng.randint(GX0, GX1 - 1), rng.randint(GY0, GY1 - 1)
-        if base[y][x] in (4, 5, 6):
+        if base[y][x] in (LOOK.sky_top, LOOK.sky_horizon, LOOK.far_building, LOOK.near_building):
             base[y][x] = 9 if rng.random() < 0.5 else 8
     for x, y, c in LOOK.bulbs:
         base[y][x] = c
