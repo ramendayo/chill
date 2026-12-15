@@ -1,39 +1,49 @@
 import { requirePoint, requireRect } from "../../engine/assets";
-import type { Point, SceneDefinition } from "../../engine/types";
+import type { Hotspot, LayerSpec, PaletteIndex, Point, SceneDefinition, SceneMeta } from "../../engine/types";
 import { createDroplets } from "../../effects/droplets";
 import { createPullChain } from "../../effects/pullChain";
-import { createRain } from "../../effects/rain";
 import { createSteam } from "../../effects/steam";
+import { createStringLights, type StringLights } from "../../effects/stringLights";
 import { createSwayingLeaves } from "../../effects/swayingLeaves";
 import { createWindowLights } from "../../effects/windowLights";
-import { createGlassTicks, createWaterDrops } from "../../sounds/glassTaps";
 import { createLampSwitch } from "../../sounds/lampSwitch";
-import { createNoiseBed } from "../../sounds/noiseBed";
-import { readRainyWindowMeta } from "./meta";
+import { readChristmasMeta, readRainyWindowMeta, SCENE_PY_FRAME_SECONDS } from "./meta";
+import { createRainWeather, createSnowWeather } from "./weather";
 
-/**
- * tools/scene.py animates in frames shown for 90 ms each (the GIF's frame duration).
- * Timings below are written as "frames of scene.py" so they can be checked against it.
- */
-const SCENE_PY_FRAME_SECONDS = 0.09;
+type RoomLook = "rainy" | "christmas";
 
 interface RainyRoomOptions {
   readonly id: string;
+  readonly look: RoomLook;
   /** The look the calendar switches to: the rainy room and its Christmas variant swap. */
   readonly calendarSwitchesTo: string;
 }
 
 /**
- * The room as both looks share it. The Christmas variant has its own palette and layer
- * PNGs (tools/scenes/rainy_window_christmas.py) but keeps every palette slot's role and
- * every position, so the same effect settings serve both.
+ * Slot 7 is a pale grey in the rainy room but red at Christmas: the room hardly used it, so
+ * tools/scenes/rainy_window_christmas.py gives it to the decorations. Effects that draw in
+ * it take a neighbouring grey there instead.
  */
-function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDefinition {
+const PALE_GREY: Readonly<Record<RoomLook, { readonly onGlass: PaletteIndex; readonly faint: PaletteIndex }>> = {
+  rainy: { onGlass: 7, faint: 7 },
+  christmas: { onGlass: 8, faint: 6 },
+};
+
+/**
+ * The room as both looks share it. The Christmas variant has its own palette and layer
+ * PNGs (tools/scenes/rainy_window_christmas.py) but keeps every position and, apart from
+ * `PALE_GREY`, every palette slot's role, so the same effect settings serve both. What
+ * differs is the weather outside and, at Christmas, the fairy lights.
+ */
+function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): SceneDefinition {
   return {
     id,
     assetDir: `assets/scenes/${id}`,
     setup: (meta) => {
       const scene = readRainyWindowMeta(meta);
+      const paleGrey = PALE_GREY[look];
+      const weather = look === "rainy" ? createRainWeather(scene.glass) : createSnowWeather(scene.glass);
+      const fairyLights = look === "christmas" ? createFairyLights(meta) : undefined;
 
       // scene.py render_frame: light j is off when (j * 7 + frame // 12) % 23 == 0
       const windowLights = createWindowLights({
@@ -42,39 +52,6 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         stepSeconds: 12 * SCENE_PY_FRAME_SECONDS,
         stride: 7,
         cycle: 23,
-      });
-
-      // Heavy rain in two depths: many short, slower streaks far away, and fewer long, fast
-      // ones close to the glass (counts sized for the 136×90 glass: about 70% of the area the
-      // scene had before it pulled back to show the room). Both drift left by a third of their fall like scene.py's
-      // rain, but are faster, longer, fainter, and slant along their fall (scene.py's lean
-      // the other way), so they no longer match its preview GIF.
-      // One step up the blue-grey ramp: buildings (4) and sky (5, 6). 7 is not in the map, so
-      // where a near streak crosses a far one it stays at 7 instead of flaring brighter.
-      const rainLighten = new Map([
-        [4, 5],
-        [5, 6],
-        [6, 7],
-      ]);
-      const farRain = createRain({
-        area: scene.glass,
-        dropCount: 85,
-        fallSpeeds: [6 / SCENE_PY_FRAME_SECONDS, 7 / SCENE_PY_FRAME_SECONDS],
-        drift: -1 / 3,
-        length: { min: 5, max: 8 },
-        taper: 0.5,
-        lighten: rainLighten,
-        seed: 7,
-      });
-      const nearRain = createRain({
-        area: scene.glass,
-        dropCount: 42,
-        fallSpeeds: [8 / SCENE_PY_FRAME_SECONDS, 9 / SCENE_PY_FRAME_SECONDS, 10 / SCENE_PY_FRAME_SECONDS],
-        drift: -1 / 3,
-        length: { min: 10, max: 16 },
-        taper: 0.5,
-        lighten: rainLighten,
-        seed: 8,
       });
 
       // scene.py render_frame: droplets that cling or slide (0 / 0.5 / 1 px per frame), trails
@@ -88,7 +65,13 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         maxTrailLength: 6,
         condensationCount: 42,
         showsOver: new Set([5, 6]),
-        colors: { body: 8, highlight: 9, rim: 7, trail: 7, condensation: 7 },
+        colors: {
+          body: 8,
+          highlight: 9,
+          rim: paleGrey.onGlass,
+          trail: paleGrey.onGlass,
+          condensation: paleGrey.onGlass,
+        },
         // Clicked droplets: gather for a moment, then run down a little faster than the
         // quickest ambient droplet so the reaction is easy to notice.
         spawned: { poolSeconds: 1.2, slideSpeed: 1.2 / SCENE_PY_FRAME_SECONDS, maxCount: 40 },
@@ -113,7 +96,7 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         colors: [
           { belowPhase: 5, color: 9 },
           { belowPhase: 9, color: 8 },
-          { belowPhase: 12, color: 7 },
+          { belowPhase: 12, color: paleGrey.faint },
         ],
         fadeSeconds: 10,
       });
@@ -142,7 +125,7 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         knob: requirePoint(meta, "pullChainKnob"),
         knobSize: { w: 2, h: 3 },
         colors: {
-          lit: { link: 8, linkDark: 7, knob: 13 },
+          lit: { link: 8, linkDark: paleGrey.faint, knob: 13 },
           unlit: { link: 6, linkDark: 5, knob: 11 },
         },
         initiallyLit: true,
@@ -150,37 +133,6 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         swing: { amplitude: 1.5, periodSeconds: 0.8, decaySeconds: 0.7 },
       });
 
-      // Values chosen by ear with the rain sound prototype: steady rain heard through the
-      // glass, softly muffled, with a grainy patter on top.
-      const rainBed = createNoiseBed({
-        low: { gain: 0.35, cutoffHz: 180 },
-        mid: { gain: 0.7, centerHz: 2890, width: 1 },
-        high: { gain: 0.15, cutoffHz: 7000 },
-        grains: { gain: 0.7, ratePerSecond: 150, decayMs: 2, centerHz: 3000, width: 1.5 },
-        muffleHz: 2500,
-        swell: { depth: 0.12, intervalSeconds: 6 },
-        seed: 21,
-      });
-      // Light ticks on the glass with the occasional bigger "plip", also chosen with the prototype.
-      const glassTicks = createGlassTicks({
-        gain: 0.5,
-        ratePerSecond: 12,
-        lowHz: 2500,
-        highHz: 6000,
-        decayMs: 18,
-        spread: 0.7,
-        seed: 22,
-      });
-      const waterDrops = createWaterDrops({
-        gain: 0.2,
-        ratePerSecond: 2,
-        lowHz: 1100,
-        highHz: 1850,
-        chirp: 0.6,
-        decayMs: 45,
-        spread: 0.8,
-        seed: 23,
-      });
       // The lamp's pull switch: a ringing "カチッ" and the chain settling, chosen with the
       // lamp switch prototype. The faint knock and ±15% variation keep repeated clicks from
       // sounding pasted in.
@@ -199,8 +151,7 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
         layers: [
           { kind: "image", src: "outside.png" },
           { kind: "effect", effect: windowLights },
-          { kind: "effect", effect: farRain },
-          { kind: "effect", effect: nearRain },
+          ...weather.effects.map((effect): LayerSpec => ({ kind: "effect", effect })),
           { kind: "effect", effect: droplets },
           { kind: "image", src: "room.png" },
           {
@@ -214,6 +165,8 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
             // still short of reading as a faulty bulb.
             flicker: { depth: 0.32, periodSeconds: 4 },
           },
+          // The bulbs sit on the garland and tree in room.png and light up whatever the lamp does.
+          ...(fairyLights ? [{ kind: "effect", effect: fairyLights } satisfies LayerSpec] : []),
           { kind: "effect", effect: pullChain },
           { kind: "effect", effect: steam },
           { kind: "effect", effect: plantLeaves },
@@ -249,11 +202,13 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
               lampSwitch.play(lamp.isOn);
             },
           },
+          // Last, so the garland wins over the top of the panes it hangs across.
+          ...(fairyLights ? fairyLightHotspots(meta, fairyLights) : []),
         ],
         sounds: {
           // Mix level chosen with the rain sound prototype (masterGain).
           volume: 0.35,
-          sources: [rainBed, glassTicks, waterDrops, lampSwitch],
+          sources: [...weather.sounds, lampSwitch],
         },
         // Bottom-right corner of the dark floor, away from everything in the scene.
         overlay: { position: { x: 306, y: 168 }, color: 6, dimColor: 4 },
@@ -262,12 +217,37 @@ function createRainyRoom({ id, calendarSwitchesTo }: RainyRoomOptions): SceneDef
   };
 }
 
+/** The garland's and the tree's bulbs, as one string (their order in scene.json). */
+function createFairyLights(meta: SceneMeta): StringLights {
+  const { bulbs, bulbDimColors } = readChristmasMeta(meta);
+  return createStringLights({
+    bulbs,
+    dimColors: bulbDimColors,
+    patterns: ["twinkle", "chase", "breathe"],
+    chaseStepsPerSecond: 3,
+    breatheSeconds: 4,
+    // Slow, so the room stays calm: each bulb dips once every few seconds.
+    twinklesPerSecond: { min: 0.15, max: 0.4 },
+    seed: 32,
+  });
+}
+
+/** A click on the garland or the tree moves the lights on to their next blink pattern. */
+function fairyLightHotspots(meta: SceneMeta, lights: StringLights): Hotspot[] {
+  return ["tree", "garland"].map((id) => ({
+    id,
+    area: requireRect(meta, id),
+    onClick: () => lights.nextPattern(),
+  }));
+}
+
 export const rainyWindowChristmas = createRainyRoom({
   id: "rainy-window-christmas",
+  look: "christmas",
   calendarSwitchesTo: "rainy-window",
 });
 
 export const rainyWindow: SceneDefinition = {
-  ...createRainyRoom({ id: "rainy-window", calendarSwitchesTo: rainyWindowChristmas.id }),
+  ...createRainyRoom({ id: "rainy-window", look: "rainy", calendarSwitchesTo: rainyWindowChristmas.id }),
   variants: [rainyWindowChristmas],
 };

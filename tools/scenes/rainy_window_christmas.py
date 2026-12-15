@@ -1,14 +1,27 @@
 """Christmas variant of the rainy window: the same room, shown after clicking the calendar.
 
-For now it only swaps the palette, to try out switching between the two looks. Every
-palette slot keeps its role from rainy_window.PAL (wall, glass, wood, lamp, leaves), so the
-web version can share effect settings between the variants.
+Snow falls instead of rain, and the room is decorated: a tree with presents, a garland of
+lights over the window, a stocking on the shelf, frost on the glass, cocoa in the mug and
+the 25th circled on the calendar.
+
+Palette slots keep their role from rainy_window.PAL (wall, glass, wood, lamp, leaves) so the
+web version can share most effect settings between the two looks. The one exception is
+slot 7: the room hardly uses that grey, so here it is merged into 8 and becomes red.
 """
-from pixelart import ASSETS_DIR
-from scenes import rainy_window
+import math
+import random
+
+from pixelart import ASSETS_DIR, dither, rect, rect_json, to_image, write_preview
+from scenes import rainy_window as room
+from scenes.rainy_window import (
+    CAL_X0, CAL_Y0, CAL_X1, GX0, GX1, GY0, GY1, MUG_X, DESK_Y, SHELF_X1, SHELF_Y, WX0, WX1, WY0,
+    calendar_day, glass_panes,
+)
 
 ID = "rainy-window-christmas"
 EXPORT_DIR = ASSETS_DIR / ID
+
+RED = 7  # was a mid grey in the rainy room
 
 PAL = [
     (14, 18, 34),    # 0 darkest
@@ -18,22 +31,219 @@ PAL = [
     (78, 88, 122),   # 4
     (108, 120, 150), # 5 snowy sky, lit by the town
     (140, 152, 176), # 6
-    (176, 186, 204), # 7
-    (212, 218, 228), # 8
-    (240, 242, 246), # 9
-    (58, 42, 34),    # 10 dark wood / coffee
+    (196, 52, 60),   # 7 red (ornaments, ribbons, stocking)
+    (206, 214, 226), # 8 snow shade
+    (240, 242, 246), # 9 snow
+    (58, 42, 34),    # 10 dark wood / cocoa / dark red
     (107, 74, 53),   # 11 wood
     (168, 116, 74),  # 12 light wood
-    (224, 168, 96),  # 13 lamp
-    (245, 216, 152), # 14 lamp light
-    (34, 84, 58),    # 15 leaf dark (fir green)
-    (64, 128, 80),   # 16 leaf light
+    (224, 168, 96),  # 13 lamp, gold
+    (245, 216, 152), # 14 lamp light, star
+    (34, 84, 58),    # 15 fir green
+    (64, 128, 80),   # 16 fir highlight
 ]
+
+# Light bulbs cycle through these. Each lit colour dims to the one in BULB_DIM; the web
+# version reads both from scene.json.
+BULB_COLORS = [14, RED, 9, 13]
+BULB_DIM = {14: 12, RED: 10, 9: 6, 13: 11}
+
+TREE_X = 30             # trunk centre, in the clear floor left of the desk
+TREE_TOP_Y = 96
+# (top y, bottom y, half width at the top, half width at the bottom), back to front
+TREE_TIERS = [(124, 152, 8, 23), (108, 134, 6, 19), (TREE_TOP_Y, 118, 1, 14)]
+
+GARLAND_SAG = 7
+GARLAND_SWAGS = 3
+
+
+class Christmas(room.Look):
+    snow_caps = True
+
+    def __init__(self):
+        self.bulbs = []  # (x, y, colour), filled in while decorating
+
+    def decorate_room(self, px):
+        self.bulbs = []
+        merge_grey_into_snow_shade(px)
+        draw_frost(px)
+        draw_garland(px, self.bulbs)
+        draw_tree(px, self.bulbs)
+        draw_presents(px)
+        draw_stocking(px)
+        draw_calendar_marks(px)
+        draw_cocoa(px)
+
+    def window_light_color(self, color):
+        # The town's cool white windows would turn red with the merged slot
+        return 8 if color == RED else color
+
+    def extra_rects(self):
+        return {
+            "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
+            "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
+        }
+
+    def extra_meta(self):
+        # order matters: the web version gives each bulb its blink phase by index
+        return {
+            "bulbs": [{"x": x, "y": y, "color": c} for x, y, c in self.bulbs],
+            "bulbDimColors": [{"lit": lit, "dim": dim} for lit, dim in BULB_DIM.items()],
+        }
+
+
+LOOK = Christmas()
+
+
+def merge_grey_into_snow_shade(px):
+    for row in px:
+        for x, c in enumerate(row):
+            if c == RED:
+                row[x] = 8
+
+
+def draw_frost(px):
+    """Frost creeping in from the corners of each pane, thicker at the bottom."""
+    mug_x0, mug_x1, mug_y0 = MUG_X - 8, MUG_X + 10, DESK_Y - 14
+    for pane in glass_panes():
+        x0, y0, x1, y1 = pane["x"], pane["y"], pane["x"] + pane["w"], pane["y"] + pane["h"]
+        corners = [(x0, y0, 4), (x1 - 1, y0, 4), (x0, y1 - 1, 12), (x1 - 1, y1 - 1, 12)]
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if mug_x0 <= x < mug_x1 and y >= mug_y0:
+                    continue  # the mug stands in front of the glass
+                for cx, cy, radius in corners:
+                    d = math.hypot(x - cx, (y - cy) * 1.3)
+                    if d >= radius:
+                        continue
+                    t = (1 - d / radius) ** 1.5
+                    if dither(x * 3 + y, y * 2 + x, t * 1.4):
+                        px[y][x] = 9 if t > 0.45 else 8
+                        break
+
+
+def garland_y(x):
+    """The garland hangs in swags between hooks at the frame's top corners and thirds."""
+    swag_width = (WX1 - WX0) / GARLAND_SWAGS
+    frac = ((x - WX0) % swag_width) / swag_width
+    return WY0 + 1 + round(GARLAND_SAG * math.sin(math.pi * frac))
+
+
+def draw_garland(px, bulbs):
+    for x in range(WX0 - 2, WX1 + 2):
+        y = garland_y(min(max(x, WX0), WX1 - 1))
+        for dy in (-1, 0, 1):
+            px[y + dy][x] = 16 if dy == -1 and dither(x, y, 0.5) else 15
+        if dither(x, y + 2, 0.3):           # needles poking out below
+            px[y + 2][x] = 15
+    for hook_x in (WX0 + round(i * (WX1 - WX0) / GARLAND_SWAGS) for i in range(GARLAND_SWAGS + 1)):
+        hx = min(hook_x, WX1 - 2)
+        rect(px, hx - 1, WY0 - 1, hx + 2, WY0 + 3, RED)  # bows at the hooks
+        px[WY0 - 1][hx] = 10
+    for i, x in enumerate(range(WX0 + 4, WX1 - 2, 6)):
+        bulbs.append((x, garland_y(x) + 2, BULB_COLORS[i % len(BULB_COLORS)]))
+
+
+def draw_tree(px, bulbs):
+    # pot, wrapped in red with a gold band
+    rect(px, TREE_X - 8, 152, TREE_X + 8, 166, RED)
+    rect(px, TREE_X + 4, 152, TREE_X + 8, 166, 10)
+    rect(px, TREE_X - 9, 150, TREE_X + 9, 153, 13)
+    rect(px, TREE_X - 9, 166, TREE_X + 9, 167, 0)
+    rect(px, TREE_X - 2, 148, TREE_X + 2, 150, 10)   # trunk between pot and branches
+
+    for top, bottom, half_top, half_bottom in TREE_TIERS:
+        for y in range(top, bottom):
+            t = (y - top) / (bottom - top)
+            half = round(half_top + (half_bottom - half_top) * t)
+            # ragged lower edge: every other branch tip hangs one pixel lower
+            for x in range(TREE_X - half, TREE_X + half + 1):
+                lit_side = x < TREE_X - half * 0.2
+                px[y][x] = 16 if lit_side and dither(x, y, 0.35 + 0.3 * (1 - t)) else 15
+        for x in range(TREE_X - half_bottom, TREE_X + half_bottom + 1, 3):
+            px[bottom][x] = 15
+        # bulbs strung across each tier, sagging a little
+        for i, x in enumerate(range(TREE_X - half_bottom + 3, TREE_X + half_bottom - 1, 5)):
+            frac = (x - (TREE_X - half_bottom)) / (2 * half_bottom)
+            y = bottom - 6 + round(2 * math.sin(math.pi * frac)) - round((frac - 0.5) * 4)
+            bulbs.append((x, y, BULB_COLORS[(i + top) % len(BULB_COLORS)]))
+
+    # baubles: red and gold, each with a highlight
+    for x, y, c in ((22, 140, RED), (37, 128, 13), (26, 116, RED), (34, 108, 13),
+                    (16, 146, 13), (41, 144, RED), (30, 124, RED)):
+        rect(px, x, y, x + 2, y + 2, c)
+        px[y][x] = 9
+
+    # star
+    sx, sy = TREE_X, TREE_TOP_Y - 3
+    for dx, dy in ((0, -2), (0, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (0, 1), (-1, 2), (1, 2)):
+        px[sy + dy][sx + dx] = 13
+    px[sy][sx] = 14
+
+
+def draw_presents(px):
+    def present(x0, y0, x1, y1, box, shade, ribbon):
+        rect(px, x0, y0, x1, y1, box)
+        rect(px, x1 - 2, y0, x1, y1, shade)
+        rect(px, x0, y0, x1, y0 + 1, 9 if box != 9 else 8)  # lid catches the light
+        mid = (x0 + x1) // 2
+        rect(px, mid, y0, mid + 1, y1, ribbon)
+        rect(px, x0, (y0 + y1) // 2, x1, (y0 + y1) // 2 + 1, ribbon)
+        px[y0 - 1][mid - 1] = px[y0 - 1][mid + 1] = ribbon  # bow
+        rect(px, x0, y1, x1 + 1, y1 + 1, 0)
+
+    present(4, 158, 17, 168, 16, 15, RED)
+    present(41, 155, 53, 166, RED, 10, 13)
+    present(49, 162, 57, 169, 9, 8, RED)
+
+
+def draw_stocking(px):
+    """A red stocking with a white cuff, hung from the shelf's right end."""
+    x = SHELF_X1 - 10
+    top = SHELF_Y + 4
+    px[top][x + 3] = 6                                   # loop
+    rect(px, x, top + 1, x + 7, top + 4, 9)              # cuff
+    rect(px, x + 1, top + 4, x + 7, top + 13, RED)       # leg
+    rect(px, x + 5, top + 4, x + 7, top + 13, 10)
+    rect(px, x - 4, top + 10, x + 7, top + 15, RED)      # foot, toe pointing left
+    rect(px, x - 4, top + 14, x + 7, top + 15, 10)
+    rect(px, x - 4, top + 10, x - 2, top + 13, 9)        # toe patch
+
+
+def draw_calendar_marks(px):
+    """Red header and the 25th circled."""
+    for y in range(CAL_Y0, CAL_Y0 + 9):
+        for x in range(CAL_X0, CAL_X1):
+            if px[y][x] == 12:
+                px[y][x] = RED
+    x, y = calendar_day(25)
+    for xx in range(x - 1, x + 3):
+        px[y - 2][xx] = px[y + 2][xx] = RED
+    for yy in range(y - 1, y + 2):
+        px[yy][x - 2] = px[yy][x + 3] = RED
+
+
+def draw_cocoa(px):
+    """Two marshmallows floating in the mug, and a red band around it."""
+    px[DESK_Y - 13][MUG_X - 3] = px[DESK_Y - 13][MUG_X - 2] = 9
+    px[DESK_Y - 13][MUG_X + 2] = 9
+    rect(px, MUG_X - 7, DESK_Y - 8, MUG_X + 3, DESK_Y - 6, RED)
+    rect(px, MUG_X + 3, DESK_Y - 8, MUG_X + 7, DESK_Y - 6, 10)
 
 
 def export(out_dir):
-    rainy_window.export(out_dir, PAL)
+    room.export(out_dir, PAL, LOOK)
 
 
 def preview(out_dir):
-    rainy_window.preview(out_dir, PAL, name="rainy_window_christmas")
+    """A still with the bulbs lit and some snow, as the web version draws them."""
+    base, _, _ = room.build_static(random.Random(room.STATIC_SEED), look=LOOK)
+    merge_grey_into_snow_shade(base)  # the pull chain is drawn after decorating, in grey 7
+    rng = random.Random(3)
+    for _ in range(90):
+        x, y = rng.randint(GX0, GX1 - 1), rng.randint(GY0, GY1 - 1)
+        if base[y][x] in (4, 5, 6):
+            base[y][x] = 9 if rng.random() < 0.5 else 8
+    for x, y, c in LOOK.bulbs:
+        base[y][x] = c
+    write_preview(out_dir, "rainy_window_christmas", [to_image(base, PAL)], frame_ms=90)

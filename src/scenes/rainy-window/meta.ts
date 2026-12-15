@@ -1,6 +1,13 @@
 import { isRect } from "../../engine/assets";
 import type { PaletteIndex, Rect, SceneMeta } from "../../engine/types";
+import type { Bulb } from "../../effects/stringLights";
 import type { WindowLight } from "../../effects/windowLights";
+
+/**
+ * tools/scene.py animates in frames shown for 90 ms each (the GIF's frame duration).
+ * Timings are written as "frames of scene.py" so they can be checked against it.
+ */
+export const SCENE_PY_FRAME_SECONDS = 0.09;
 
 /** The parts of scene.json only this scene uses (see scene_meta in tools/scene.py). */
 export interface RainyWindowMeta {
@@ -33,5 +40,40 @@ export function readRainyWindowMeta(meta: SceneMeta): RainyWindowMeta {
     panes: panes as Rect[],
     windowLights: windowLights as WindowLight[],
     windowLightOffColor: windowLightOffColor as PaletteIndex,
+  };
+}
+
+/** What only the Christmas look's scene.json has (see tools/scenes/rainy_window_christmas.py). */
+export interface ChristmasMeta {
+  /** The fairy lights on the garland and the tree, in string order. */
+  readonly bulbs: readonly Bulb[];
+  readonly bulbDimColors: ReadonlyMap<PaletteIndex, PaletteIndex>;
+}
+
+export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
+  const fail = (what: string): never => {
+    throw new Error(`rainy-window-christmas scene.json: ${what}; re-run tools/scene.py export`);
+  };
+  const paletteSize = meta.palette.length;
+  const isPaletteIndex = (value: unknown): value is PaletteIndex =>
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) < paletteSize;
+  const isBulb = (value: unknown): value is Bulb => {
+    const bulb = value as Partial<Record<"x" | "y" | "color", unknown>> | null;
+    return !!bulb && Number.isInteger(bulb.x) && Number.isInteger(bulb.y) && isPaletteIndex(bulb.color);
+  };
+  const isDimPair = (value: unknown): value is { lit: PaletteIndex; dim: PaletteIndex } => {
+    const pair = value as Partial<Record<"lit" | "dim", unknown>> | null;
+    return !!pair && isPaletteIndex(pair.lit) && isPaletteIndex(pair.dim);
+  };
+
+  const { bulbs, bulbDimColors } = meta;
+  if (!Array.isArray(bulbs) || !bulbs.every(isBulb)) fail("bulbs must be a list of {x, y, color}");
+  if (!Array.isArray(bulbDimColors) || !bulbDimColors.every(isDimPair)) {
+    fail("bulbDimColors must be a list of {lit, dim}");
+  }
+
+  return {
+    bulbs: bulbs as Bulb[],
+    bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
   };
 }

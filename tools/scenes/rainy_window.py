@@ -58,6 +58,30 @@ MUG_X = 202
 
 CAL_X0, CAL_Y0, CAL_X1, CAL_Y1 = 16, 30, 48, 70  # calendar paper
 SHELF_X0, SHELF_X1, SHELF_Y = 246, 310, 44       # wall shelf above the lamp (top of the board)
+CAL_FIRST_COLUMN = 2    # December 2026 starts on a Tuesday (Sunday is column 0)
+
+
+class Look:
+    """What a variant of the room changes. The plain rainy room changes nothing; the
+    Christmas variant (rainy_window_christmas.py) overrides these."""
+
+    snow_caps = False  # snow on the roofs outside
+
+    def decorate_room(self, px):
+        """Draws over the finished room (both lamp states, so it ends up in room.png)."""
+
+    def window_light_color(self, color):
+        return color
+
+    def extra_rects(self):
+        """Hit areas only this look has, merged into scene.json's "rects"."""
+        return {}
+
+    def extra_meta(self):
+        return {}
+
+
+PLAIN = Look()
 
 
 def draw_wall(lamp_on):
@@ -90,8 +114,10 @@ def draw_wall(lamp_on):
     return px
 
 
-def build_outside(rng):
-    """Sky and buildings seen through the glass. Returns ({(x, y): color}, lit windows)."""
+def build_outside(rng, snow_caps=False):
+    """Sky and buildings seen through the glass. Returns ({(x, y): color}, lit windows).
+
+    `snow_caps` only adds pixels, never random draws, so both looks get the same town."""
     # sky (gradient, lighter near horizon) + far/near buildings
     sky = {}
     for y in range(GY0, GY1):
@@ -105,7 +131,7 @@ def build_outside(rng):
         h = rng.randint(18, 40)
         for yy in range(GY1 - h, GY1):
             for xx in range(x, min(x + w, GX1)):
-                sky[(xx, yy)] = 5
+                sky[(xx, yy)] = 6 if snow_caps and yy == GY1 - h else 5
         x += w + rng.randint(0, 3)
     # near buildings with lit windows
     lit = []
@@ -117,6 +143,8 @@ def build_outside(rng):
         for yy in range(top, GY1):
             for xx in range(max(x, GX0), min(x + w, GX1)):
                 sky[(xx, yy)] = 4
+                if snow_caps and yy < top + 2:
+                    sky[(xx, yy)] = 9 if yy == top else 8
         for yy in range(top + 3, GY1 - 1, 4):
             for xx in range(x + 2, x + w - 2, 4):
                 if GX0 <= xx < GX1 - 1 and rng.random() < 0.3:
@@ -291,15 +319,17 @@ def draw_calendar(px):
     for x in (CAL_X0 + 4, CAL_X1 - 5):                 # binding rings
         px[CAL_Y0][x] = 4
 
-    # day grid: December 2026 starts on a Tuesday; Sundays in the warm accent
-    first_column = 2
-    for day in range(31):
-        cell = first_column + day
-        col, week = cell % 7, cell // 7
-        x = CAL_X0 + 3 + col * 4
-        y = CAL_Y0 + 12 + week * 5
-        color = 12 if col == 0 else 6
+    # day grid: a 2 px mark per day, Sundays in the warm accent
+    for day in range(1, 32):
+        x, y = calendar_day(day)
+        color = 12 if (CAL_FIRST_COLUMN + day - 1) % 7 == 0 else 6
         px[y][x] = px[y][x + 1] = color
+
+
+def calendar_day(day):
+    """Left pixel of the 2 px mark for a day (1..31) on the calendar."""
+    cell = CAL_FIRST_COLUMN + day - 1
+    return CAL_X0 + 3 + (cell % 7) * 4, CAL_Y0 + 12 + (cell // 7) * 5
 
 
 def draw_shelf(px):
@@ -336,13 +366,14 @@ def draw_pull_chain(px, lamp_on):
     px[PULL_KNOB_Y][PULL_X] = link                                # highlight on the knob
 
 
-def build_static(rng, lamp_on=True):
+def build_static(rng, lamp_on=True, look=PLAIN):
     """Flattened static frame (wall, outside, room) used by the preview."""
     px = draw_wall(lamp_on)
-    sky, lit = build_outside(rng)
+    sky, lit = build_outside(rng, look.snow_caps)
     for (x, y), c in sky.items():
         px[y][x] = c
     draw_room(px, lamp_on)
+    look.decorate_room(px)
     draw_pull_chain(px, lamp_on)
     return px, sky, lit
 
@@ -430,12 +461,13 @@ def render_frame(base, sky, lit, frame, rng_seed=7):
 STATIC_SEED = 42
 
 
-def room_layer(sky, lamp_on):
+def room_layer(sky, lamp_on, look=PLAIN):
     """Wall + room with the glass left transparent (pixels where the outside shows through)."""
     px = draw_wall(lamp_on)
     for (x, y) in sky:
         px[y][x] = TRANSPARENT
     draw_room(px, lamp_on)
+    look.decorate_room(px)
     return px
 
 
@@ -466,7 +498,7 @@ def glass_panes():
     return [rect_json(xs[0], ys[0], xs[1], ys[1]) for ys in (top, bottom) for xs in (left, right)]
 
 
-def scene_meta(lit, palette):
+def scene_meta(lit, palette, look=PLAIN):
     return {
         "size": {"w": W, "h": H},
         "palette": hex_palette(palette),
@@ -475,7 +507,9 @@ def scene_meta(lit, palette):
         "glass": rect_json(GX0, GY0, GX1, GY1),
         "panes": glass_panes(),
         # order matters: the flicker pattern is keyed by index (see render_frame)
-        "windowLights": [{"x": x, "y": y, "w": 2, "h": 1, "color": c} for x, y, c in lit],
+        "windowLights": [
+            {"x": x, "y": y, "w": 2, "h": 1, "color": look.window_light_color(c)} for x, y, c in lit
+        ],
         "windowLightOffColor": 4,
         "rects": {
             # hit areas, slightly larger than the drawn object
@@ -483,6 +517,7 @@ def scene_meta(lit, palette):
             "mug": rect_json(MUG_X - 8, DESK_Y - 14, MUG_X + 10, DESK_Y + 1),
             # paper and string, so the click lands wherever the calendar looks to be
             "calendar": rect_json(CAL_X0, CAL_Y0 - 5, CAL_X1 + 1, CAL_Y1 + 1),
+            **look.extra_rects(),
         },
         "points": {
             # where steam starts rising (render_frame: y = DESK_Y - 16 - phase * 1.6)
@@ -493,13 +528,14 @@ def scene_meta(lit, palette):
             "pullChainTop": {"x": PULL_X, "y": PULL_TOP_Y},
             "pullChainKnob": {"x": PULL_X, "y": PULL_KNOB_Y},
         },
+        **look.extra_meta(),
     }
 
 
-def export(out_dir, palette=PAL):
+def export(out_dir, palette=PAL, look=PLAIN):
     """Writes the layers in `palette`. The Christmas variant (rainy_window_christmas.py)
-    reuses this with its own palette, so both share every position in scene.json."""
-    sky, lit = build_outside(random.Random(STATIC_SEED))
+    reuses this with its own palette and look, so both share every position in scene.json."""
+    sky, lit = build_outside(random.Random(STATIC_SEED), look.snow_caps)
 
     outside = canvas()
     for (x, y), c in sky.items():
@@ -508,10 +544,10 @@ def export(out_dir, palette=PAL):
     for x, y, _ in lit:
         outside[y][x] = outside[y][x + 1] = 4
 
-    room, glow_on, glow_off = split_by_lamp(room_layer(sky, True), room_layer(sky, False))
+    room, glow_on, glow_off = split_by_lamp(room_layer(sky, True, look), room_layer(sky, False, look))
 
     layers = {"outside": outside, "room": room, "glow_on": glow_on, "glow_off": glow_off}
-    write_scene(out_dir, palette, layers, scene_meta(lit, palette))
+    write_scene(out_dir, palette, layers, scene_meta(lit, palette, look))
 
 
 def preview(out_dir, palette=PAL, name="rainy_window"):
