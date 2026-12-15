@@ -9,6 +9,7 @@ import { createFireCrackle } from "../../sounds/fireCrackle";
 import { withLevel } from "../../sounds/level";
 import { createLogDrop } from "../../sounds/logDrop";
 import { createNoiseBed } from "../../sounds/noiseBed";
+import { createOwl } from "../../sounds/owl";
 import { readCampfireMeta } from "./meta";
 import { createSkewer } from "./skewer";
 import { createStoking } from "./stoking";
@@ -146,6 +147,31 @@ export const campfire: SceneDefinition = {
       rest: { chance: 0.06, minSeconds: 3, maxSeconds: 8 },
       seed: 33,
     });
+    // Now and then an owl calls from the woods off to the left, far enough away that only
+    // the low "ホー" carries over the fire.
+    const owl = createOwl({
+      gain: 0.12,
+      hz: 380,
+      calls: [
+        // "ホー、ホーホー"
+        [
+          { offsetSeconds: 0, durationSeconds: 0.55, pitch: 1, level: 1 },
+          { offsetSeconds: 0.95, durationSeconds: 0.3, pitch: 1.03, level: 0.8 },
+          { offsetSeconds: 1.35, durationSeconds: 0.6, pitch: 1, level: 0.9 },
+        ],
+        // "ホッ、ホー"
+        [
+          { offsetSeconds: 0, durationSeconds: 0.22, pitch: 1.04, level: 0.75 },
+          { offsetSeconds: 0.4, durationSeconds: 0.7, pitch: 1, level: 1 },
+        ],
+      ],
+      firstCall: { minSeconds: 6, maxSeconds: 15 },
+      gap: { minSeconds: 18, maxSeconds: 45 },
+      pan: -0.55,
+      muffleHz: 1400,
+      variation: 0.04,
+      seed: 35,
+    });
 
     // Feeding the fire: a log knocks onto the others, then it roars up and settles again.
     const logDrop = createLogDrop({
@@ -273,7 +299,7 @@ export const campfire: SceneDefinition = {
       ],
       sounds: {
         volume: 0.35,
-        sources: [roar, crackle, crickets, logDrop],
+        sources: [roar, crackle, crickets, owl, logDrop],
       },
       // Bottom-right corner, on the dark ground beyond the firelight.
       overlay: { position: { x: 306, y: 168 }, color: 5, dimColor: 3 },
