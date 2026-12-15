@@ -9,6 +9,7 @@ import { withLevel } from "../../sounds/level";
 import { createLogDrop } from "../../sounds/logDrop";
 import { createNoiseBed } from "../../sounds/noiseBed";
 import { readCampfireMeta } from "./meta";
+import { createSkewer } from "./skewer";
 import { createStoking } from "./stoking";
 
 // Palette indices (tools/scenes/campfire.py PAL).
@@ -20,6 +21,12 @@ const FLAME_RED = 7;
 const FLAME_ORANGE = 8;
 const FLAME_YELLOW = 9;
 const FLAME_CORE = 10;
+const MOON = 5;
+const NIGHT = 0;
+const WOOD_DARK = 11;
+const WOOD = 12;
+const WOOD_LIT = 13;
+const WOOD_BRIGHT = 14;
 
 export const campfire: SceneDefinition = {
   id: "campfire",
@@ -132,6 +139,48 @@ export const campfire: SceneDefinition = {
       variation: 0.12,
       seed: 34,
     });
+    // A marshmallow on a stick, held out to the fire's left edge. It browns while held out
+    // and, left too long, catches fire.
+    const skewerOutTip = requirePoint(meta, "skewerOutTip");
+    const skewer = createSkewer({
+      base: requirePoint(meta, "skewerBase"),
+      restTip: requirePoint(meta, "skewerRestTip"),
+      outTip: skewerOutTip,
+      swingSeconds: 0.5,
+      // Golden around 6-9 s, charred after 12 s, alight at 14 s (sooner on a fed fire).
+      secondsToBurn: 14,
+      showSeconds: 2.5,
+      eatenSeconds: 1.2,
+      colors: {
+        stick: WOOD_DARK,
+        stickLit: WOOD_BRIGHT,
+        // fresh (cream) -> golden -> toasted -> dark -> charred
+        toast: [FLAME_CORE, FLAME_YELLOW, WOOD_BRIGHT, WOOD, WOOD_DARK],
+        shade: new Map([
+          // A fresh one's shadow is the cool blue of the moonlit night.
+          [FLAME_CORE, MOON],
+          [FLAME_YELLOW, WOOD_BRIGHT],
+          [WOOD_BRIGHT, WOOD_LIT],
+          [WOOD, WOOD_DARK],
+          [WOOD_DARK, NIGHT],
+        ]),
+      },
+      burnFlame: createFlame({
+        origin: { x: skewerOutTip.x, y: skewerOutTip.y - 2 },
+        halfWidth: 3,
+        height: 9,
+        colors: [FLAME_RED, FLAME_ORANGE, FLAME_YELLOW, FLAME_CORE],
+        framesPerSecond: 12,
+        riseSpeed: 20,
+        seed: 25,
+      }),
+      onCatchFire: () => {
+        // The sugar flares up with a little crackle.
+        crackle.playSoon(0);
+        crackle.playSoon(0.05);
+      },
+    });
+
     const stoking = createStoking({
       heatPerLog: 0.5,
       // About half a minute until the fire is back to how it was.
@@ -145,6 +194,7 @@ export const campfire: SceneDefinition = {
         smoke.setRateScale(1 + 1.5 * intensity);
         crackle.setRateScale(1 + 3 * intensity);
         roar.setLevel(1 + 0.8 * intensity);
+        skewer.setHeat(intensity);
       },
     });
 
@@ -167,6 +217,8 @@ export const campfire: SceneDefinition = {
         },
         { kind: "effect", effect: smoke },
         { kind: "effect", effect: flame },
+        // In front of the flame, so the marshmallow stays visible while held in it.
+        { kind: "effect", effect: skewer },
         { kind: "effect", effect: sparks },
         { kind: "effect", effect: stoking },
       ],
@@ -192,6 +244,14 @@ export const campfire: SceneDefinition = {
             crackle.playSoon(0);
             crackle.playSoon(0.08);
           },
+        },
+        {
+          id: "skewer",
+          // Follows the stick as it moves; listed last so it wins where it overlaps the fire.
+          get area() {
+            return skewer.area;
+          },
+          onClick: () => skewer.click(),
         },
       ],
       sounds: {

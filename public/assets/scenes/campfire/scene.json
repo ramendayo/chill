@@ -398,6 +398,18 @@
     "fire": {
       "x": 160,
       "y": 140
+    },
+    "skewerBase": {
+      "x": 124,
+      "y": 168
+    },
+    "skewerRestTip": {
+      "x": 133,
+      "y": 119
+    },
+    "skewerOutTip": {
+      "x": 150,
+      "y": 126
     }
   }
 }

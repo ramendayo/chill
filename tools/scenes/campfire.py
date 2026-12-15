@@ -37,6 +37,13 @@ LIGHT_SQUASH = 2.6       # vertical distance counts this much more, as the groun
 TENT_X, TENT_TOP_Y, TENT_BASE_Y, TENT_HALF = 74, 88, 132, 40
 WOOD_X, WOOD_Y = 226, 154  # centre of the firewood pile
 MOON_X, MOON_Y, MOON_R = 262, 28, 8
+# Marshmallow skewer, drawn and swung by the web version (not part of the layers): it stands
+# in the ground left of the fire and tips over to hold the marshmallow at the flame's edge.
+# The stick is rigid: its length is base -> held-out tip, and the rest tip only sets the
+# direction it stands in.
+SKEWER_BASE = (124, 168)      # where the stick meets the ground; it pivots here
+SKEWER_REST_TIP = (133, 119)  # marshmallow while the skewer stands
+SKEWER_OUT_TIP = (150, 126)   # marshmallow while held out, at the left edge of the flame
 STATIC_SEED = 11
 STAR_COUNT = 70
 SKY_COLORS = {0, 1, 2}   # stars only show over these (not over trees or the moon)
@@ -293,6 +300,10 @@ def scene_meta(stars):
         "points": {
             # centre of the ember bed, where flames start
             "fire": {"x": FIRE_X, "y": FIRE_Y},
+            # marshmallow skewer: its pivot, and where its tip points at rest / held out
+            "skewerBase": {"x": SKEWER_BASE[0], "y": SKEWER_BASE[1]},
+            "skewerRestTip": {"x": SKEWER_REST_TIP[0], "y": SKEWER_REST_TIP[1]},
+            "skewerOutTip": {"x": SKEWER_OUT_TIP[0], "y": SKEWER_OUT_TIP[1]},
         },
     }
 
@@ -314,6 +325,21 @@ def preview_flame(px):
             px[y][x] = ramp(x, y, heat, [7, 8, 9, 10], [0.15, 0.4, 0.7])
 
 
+def preview_skewer(px):
+    """The skewer standing with a fresh marshmallow. Preview only, like preview_flame."""
+    (x0, y0), (x1, y1) = SKEWER_BASE, SKEWER_REST_TIP
+    steps = max(abs(x1 - x0), abs(y1 - y0))
+    for i in range(steps + 1):
+        x = round(x0 + (x1 - x0) * i / steps)
+        y = round(y0 + (y1 - y0) * i / steps)
+        # dark wood, with its fire-facing side catching the light
+        px[y][x] = 11
+        px[y][x + 1] = 14
+    for dy in range(-2, 3):
+        for dx in range(-2, 2):
+            px[y1 + dy][x1 + dx] = 5 if dx == 1 or dy == 2 else 10
+
+
 def preview(out_dir):
     on, off, stars = build()
     frames = []
@@ -323,5 +349,6 @@ def preview(out_dir):
             if px[y][x] in SKY_COLORS:
                 px[y][x] = c
         preview_flame(px)
+        preview_skewer(px)
         frames.append(to_image(px, PAL))
     write_preview(out_dir, "campfire", frames, frame_ms=600)
