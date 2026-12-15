@@ -4,6 +4,7 @@ import { containsPoint } from "./geometry";
 import { Palette } from "./palette";
 import { createToggleLayer } from "./toggleLayer";
 import type {
+  EngineControls,
   Hotspot,
   LayerSpec,
   OverlayStyle,
@@ -34,7 +35,7 @@ export interface SceneRuntime {
   /** The front-most hotspot under `point`, if any. */
   hotspotAt(point: Point): Hotspot | undefined;
   /** Runs the click handler of the hotspot under `point`. */
-  click(point: Point): void;
+  click(point: Point, engine: EngineControls): void;
 }
 
 export async function loadScene(definition: SceneDefinition, baseUrl: string): Promise<SceneRuntime> {
@@ -65,14 +66,12 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
     })),
   );
 
-  const controls: SceneControls = {
-    toggle(id) {
-      const control = toggles.get(id);
-      if (!control) {
-        throw new Error(`Scene "${definition.id}" has no toggle layer "${id}"`);
-      }
-      return control;
-    },
+  const toggle = (id: string): ToggleControl => {
+    const control = toggles.get(id);
+    if (!control) {
+      throw new Error(`Scene "${definition.id}" has no toggle layer "${id}"`);
+    }
+    return control;
   };
 
   const hotspotAt = (point: Point): Hotspot | undefined =>
@@ -92,7 +91,8 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
       for (const layer of layers) layer.draw(frame);
     },
     hotspotAt,
-    click(point) {
+    click(point, engine) {
+      const controls: SceneControls = { toggle, switchScene: engine.switchScene };
       hotspotAt(point)?.onClick(point, controls);
     },
   };

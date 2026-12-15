@@ -10,6 +10,8 @@ export interface StageOptions {
   readonly audio: AudioOutput;
   /** Shows the next-scene button; omit when there is only one scene. */
   readonly nextScene?: (() => void) | undefined;
+  /** Lets the scene's click handlers switch to another look of the scene (see `SceneControls`). */
+  readonly switchScene: (id: string) => void;
 }
 
 /**
@@ -74,7 +76,7 @@ export function createStage(scene: SceneRuntime, options: StageOptions): Stage {
     press(point) {
       pressed = overlay.buttonAt(point);
       // Controls sit on top of the scene, so they take the click instead of whatever is under them.
-      if (!pressed) scene.click(point);
+      if (!pressed) scene.click(point, { switchScene: options.switchScene });
     },
     release(point) {
       if (pressed && overlay.buttonAt(point) === pressed) pressed.onClick();

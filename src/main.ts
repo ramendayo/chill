@@ -3,7 +3,7 @@ import { createPixelDisplay } from "./engine/display";
 import { attachPointerInput } from "./engine/input";
 import { startLoop } from "./engine/loop";
 import { loadScene } from "./engine/scene";
-import { createSceneHost } from "./engine/sceneHost";
+import { createSceneHost, findScene } from "./engine/sceneHost";
 import type { SceneDefinition } from "./engine/types";
 import { scenes } from "./scenes";
 
@@ -71,10 +71,13 @@ async function main(): Promise<void> {
   });
 }
 
-/** The scene named in the URL, or the first one if it names none or an unknown one. */
+/**
+ * The scene named in the URL, or the first one if it names none or an unknown one. A
+ * variant (e.g. the rainy room at Christmas) is found too, so a reload keeps it.
+ */
 function sceneFromUrl(): SceneDefinition {
   const id = new URLSearchParams(window.location.search).get(SCENE_PARAM);
-  return scenes.find((scene) => scene.id === id) ?? scenes[0];
+  return (id !== null && findScene(scenes, id)?.definition) || scenes[0];
 }
 
 /**

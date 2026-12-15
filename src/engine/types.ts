@@ -81,6 +81,16 @@ export interface ToggleControl {
 export interface SceneControls {
   /** The `toggle` layer with this id; throws if there is none. */
   toggle(id: string): ToggleControl;
+  /**
+   * Switches to another look of the same scene: its base definition or one of its
+   * `variants`, by id. It dithers over like any scene switch; ignored while one is running.
+   */
+  switchScene(id: string): void;
+}
+
+/** What the engine lends a scene's click handlers on top of the scene's own layers. */
+export interface EngineControls {
+  switchScene(id: string): void;
 }
 
 /**
@@ -148,4 +158,10 @@ export interface SceneDefinition {
   readonly assetDir: string;
   /** What it takes to show the scene once its meta data has been loaded. */
   setup(meta: SceneMeta): SceneSetup;
+  /**
+   * Other looks of this scene that it switches to itself (e.g. the rainy room at
+   * Christmas, after a click on its calendar). They share this scene's place in the
+   * next/previous order, and stepping away and back returns to this definition.
+   */
+  readonly variants?: readonly SceneDefinition[];
 }

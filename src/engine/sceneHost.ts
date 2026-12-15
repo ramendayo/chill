@@ -5,7 +5,10 @@ import { createStage, type Stage } from "./stage";
 import type { Point, SceneDefinition } from "./types";
 
 export interface SceneHostOptions {
-  /** All scenes, in the order the next/previous controls step through them. */
+  /**
+   * All scenes, in the order the next/previous controls step through them. Their
+   * `variants` are not steps of their own; scenes switch to them by id.
+   */
   readonly scenes: readonly [SceneDefinition, ...SceneDefinition[]];
   /** The scene loaded first; already loaded so the page can size its display from it. */
   readonly first: SceneRuntime;
@@ -37,25 +40,59 @@ export interface SceneHost {
  */
 type Phase = { readonly kind: "showing" } | { readonly kind: "leaving"; incoming?: SceneRuntime; failed?: boolean };
 
+/**
+ * Finds a scene or one of its variants by id. `slot` is the place in `scenes` it is shown
+ * in: a variant takes the place of the scene it belongs to.
+ */
+export function findScene(
+  scenes: readonly SceneDefinition[],
+  id: string,
+): { readonly definition: SceneDefinition; readonly slot: number } | undefined {
+  for (const [slot, scene] of scenes.entries()) {
+    const definition = [scene, ...(scene.variants ?? [])].find((candidate) => candidate.id === id);
+    if (definition) return { definition, slot };
+  }
+  return undefined;
+}
+
 export function createSceneHost(options: SceneHostOptions): SceneHost {
   const { scenes, baseUrl, display, audio, transitionSeconds } = options;
-  const canSwitch = scenes.length > 1;
+  const canStep = scenes.length > 1;
 
   const createStageFor = (scene: SceneRuntime): Stage =>
-    createStage(scene, { audio, nextScene: canSwitch ? () => switchBy(1) : undefined });
+    createStage(scene, {
+      audio,
+      nextScene: canStep ? () => switchBy(1) : undefined,
+      switchScene: (id) => switchToVariant(id),
+    });
 
   let stage = createStageFor(options.first);
-  let index = Math.max(0, scenes.indexOf(options.first.definition));
+  let index = findScene(scenes, options.first.definition.id)?.slot ?? 0;
   let phase: Phase = { kind: "showing" };
   let visibility = 1;
 
   const switchBy = (offset: number): void => {
-    if (!canSwitch || phase.kind !== "showing") return;
+    if (!canStep) return;
     const targetIndex = (index + offset + scenes.length) % scenes.length;
+    // Always the base definition: a variant is left behind once the visitor steps away.
+    switchTo(scenes[targetIndex]!, targetIndex);
+  };
+
+  const switchToVariant = (id: string): void => {
+    const found = findScene(scenes, id);
+    // Only looks of the scene on show: a click must not jump elsewhere in the order.
+    if (!found || found.slot !== index) {
+      throw new Error(`"${id}" is not a look of the scene on show (${stage.scene.definition.id})`);
+    }
+    switchTo(found.definition, index);
+  };
+
+  const switchTo = (target: SceneDefinition, targetIndex: number): void => {
+    if (phase.kind !== "showing") return;
     const leaving: Phase = { kind: "leaving" };
     phase = leaving;
     // Loading runs while the current scene dithers out, so the wait is mostly hidden.
-    loadScene(scenes[targetIndex]!, baseUrl).then(
+    loadScene(target, baseUrl).then(
       (scene) => {
         const { w, h } = scene.meta.size;
         if (w !== display.width || h !== display.height) {

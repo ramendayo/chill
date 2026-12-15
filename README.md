@@ -8,6 +8,7 @@
 - ランプをクリックすると引き紐が引かれて揺れ、点灯・消灯します
 - マグをクリックすると湯気が立ちます
 - 窓ガラスをクリックすると、その位置に水滴が生まれて流れ落ちます
+- 壁のカレンダーをクリックすると、部屋がクリスマス仕様に切り替わります。もう一度クリックすると戻ります（作りかけで、今は色合いが変わるだけです）
 
 **夜の焚き火**
 
@@ -42,6 +43,7 @@ npm run preview    # ビルド結果を確認（http://localhost:4173/chill/）
 ```bash
 python3 tools/scene.py export                 # すべての場面を public/assets/scenes/<場面のid>/ に書き出す
 python3 tools/scene.py export rainy-window    # 場面を指定して書き出す
+python3 tools/scene.py export rainy-window rainy-window-christmas  # 雨の窓辺とそのクリスマス版
 python3 tools/scene.py preview rainy-window   # 静止画と GIF を tools/out/ に書き出す（見た目の確認用）
 ```
 

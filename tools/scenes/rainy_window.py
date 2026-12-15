@@ -466,10 +466,10 @@ def glass_panes():
     return [rect_json(xs[0], ys[0], xs[1], ys[1]) for ys in (top, bottom) for xs in (left, right)]
 
 
-def scene_meta(lit):
+def scene_meta(lit, palette):
     return {
         "size": {"w": W, "h": H},
-        "palette": hex_palette(PAL),
+        "palette": hex_palette(palette),
         "background": 0,
         # rain is clipped to this; room.png hides the mullions on top of it
         "glass": rect_json(GX0, GY0, GX1, GY1),
@@ -481,6 +481,8 @@ def scene_meta(lit):
             # hit areas, slightly larger than the drawn object
             "lamp": rect_json(LAMP_X - 18, SHADE_TOP_Y, LAMP_X + 18, DESK_Y),
             "mug": rect_json(MUG_X - 8, DESK_Y - 14, MUG_X + 10, DESK_Y + 1),
+            # paper and string, so the click lands wherever the calendar looks to be
+            "calendar": rect_json(CAL_X0, CAL_Y0 - 5, CAL_X1 + 1, CAL_Y1 + 1),
         },
         "points": {
             # where steam starts rising (render_frame: y = DESK_Y - 16 - phase * 1.6)
@@ -494,7 +496,9 @@ def scene_meta(lit):
     }
 
 
-def export(out_dir):
+def export(out_dir, palette=PAL):
+    """Writes the layers in `palette`. The Christmas variant (rainy_window_christmas.py)
+    reuses this with its own palette, so both share every position in scene.json."""
     sky, lit = build_outside(random.Random(STATIC_SEED))
 
     outside = canvas()
@@ -507,10 +511,10 @@ def export(out_dir):
     room, glow_on, glow_off = split_by_lamp(room_layer(sky, True), room_layer(sky, False))
 
     layers = {"outside": outside, "room": room, "glow_on": glow_on, "glow_off": glow_off}
-    write_scene(out_dir, PAL, layers, scene_meta(lit))
+    write_scene(out_dir, palette, layers, scene_meta(lit, palette))
 
 
-def preview(out_dir):
+def preview(out_dir, palette=PAL, name="rainy_window"):
     base, sky, lit = build_static(random.Random(STATIC_SEED))
-    frames = [to_image(render_frame(base, sky, lit, f), PAL) for f in range(48)]
-    write_preview(out_dir, "rainy_window", frames, frame_ms=90)
+    frames = [to_image(render_frame(base, sky, lit, f), palette) for f in range(48)]
+    write_preview(out_dir, name, frames, frame_ms=90)
