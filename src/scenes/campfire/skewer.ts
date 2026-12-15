@@ -106,13 +106,14 @@ export function createSkewer(options: SkewerOptions): Skewer {
   };
 
   const drawMarshmallow = (frame: FrameBuffer, tip: Point): void => {
-    // 4x5, with the stick's end inside it; shaded on the right and underneath.
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 1; dx++) {
+    // 3x3, with the stick's end inside it; shaded on the right and underneath. Any bigger
+    // and it reads as a lantern next to the 30-pixel flame.
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
         const x = tip.x + dx;
         const y = tip.y + dy;
         const body = toastColor(x, y);
-        const shaded = dx === 1 || dy === 2;
+        const shaded = dx === 1 || dy === 1;
         frame.plot(x, y, shaded ? (colors.shade.get(body) ?? body) : body);
       }
     }
@@ -168,9 +169,9 @@ export function createSkewer(options: SkewerOptions): Skewer {
 
     draw(frame) {
       const tip = tipAt(1);
-      // The stick stops short of the tip; the marshmallow covers its end.
+      // The stick stops just short of the tip; the marshmallow covers its end.
       const steps = Math.max(Math.abs(tip.x - base.x), Math.abs(tip.y - base.y));
-      for (let i = 0; i <= steps - 2; i++) {
+      for (let i = 0; i <= steps - 1; i++) {
         const x = Math.round(base.x + ((tip.x - base.x) * i) / steps);
         const y = Math.round(base.y + ((tip.y - base.y) * i) / steps);
         frame.plot(x, y, colors.stick);

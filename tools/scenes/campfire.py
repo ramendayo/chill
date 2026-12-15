@@ -41,9 +41,11 @@ MOON_X, MOON_Y, MOON_R = 262, 28, 8
 # in the ground left of the fire and tips over to hold the marshmallow at the flame's edge.
 # The stick is rigid: its length is base -> held-out tip, and the rest tip only sets the
 # direction it stands in.
-SKEWER_BASE = (124, 168)      # where the stick meets the ground; it pivots here
-SKEWER_REST_TIP = (133, 119)  # marshmallow while the skewer stands
-SKEWER_OUT_TIP = (150, 126)   # marshmallow while held out, at the left edge of the flame
+# Sized to the fire ring (about 7 stones across): a stick roughly three stones long, stuck in
+# just outside the ring's left end.
+SKEWER_BASE = (131, 147)      # where the stick meets the ground; it pivots here
+SKEWER_REST_TIP = (134, 126)  # marshmallow while the skewer stands
+SKEWER_OUT_TIP = (148, 133)   # marshmallow while held out, at the left edge of the flame
 STATIC_SEED = 11
 STAR_COUNT = 70
 SKY_COLORS = {0, 1, 2}   # stars only show over these (not over trees or the moon)
@@ -335,9 +337,9 @@ def preview_skewer(px):
         # dark wood, with its fire-facing side catching the light
         px[y][x] = 11
         px[y][x + 1] = 14
-    for dy in range(-2, 3):
-        for dx in range(-2, 2):
-            px[y1 + dy][x1 + dx] = 5 if dx == 1 or dy == 2 else 10
+    for dy in range(-1, 2):
+        for dx in range(-1, 2):
+            px[y1 + dy][x1 + dx] = 5 if dx == 1 or dy == 1 else 10
 
 
 def preview(out_dir):

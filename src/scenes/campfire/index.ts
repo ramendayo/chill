@@ -166,9 +166,9 @@ export const campfire: SceneDefinition = {
         ]),
       },
       burnFlame: createFlame({
-        origin: { x: skewerOutTip.x, y: skewerOutTip.y - 2 },
-        halfWidth: 3,
-        height: 9,
+        origin: { x: skewerOutTip.x, y: skewerOutTip.y - 1 },
+        halfWidth: 2,
+        height: 7,
         colors: [FLAME_RED, FLAME_ORANGE, FLAME_YELLOW, FLAME_CORE],
         framesPerSecond: 12,
         riseSpeed: 20,
