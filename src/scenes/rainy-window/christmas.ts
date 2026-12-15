@@ -1,6 +1,7 @@
 import { requireRect } from "../../engine/assets";
-import type { Hotspot, SceneMeta, Sound } from "../../engine/types";
-import { createStringLights, type StringLights } from "../../effects/stringLights";
+import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
+import { createSnowGlobe } from "../../effects/snowGlobe";
+import { createStringLights } from "../../effects/stringLights";
 import { createBell } from "../../sounds/bell";
 import { createMusicBox } from "../../sounds/musicBox";
 import { readChristmasMeta } from "./meta";
@@ -8,14 +9,14 @@ import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
 
 /** What only the Christmas look of the room has. */
 export interface ChristmasDecor {
-  /** Drawn over room.png: the bulbs sit on the garland and tree it shows. */
-  readonly lights: StringLights;
+  /** Drawn over room.png: the bulbs and the globe's flakes sit on things it shows. */
+  readonly effects: readonly Effect[];
   readonly hotspots: readonly Hotspot[];
   readonly sounds: readonly Sound[];
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
-  const { bulbs, bulbDimColors } = readChristmasMeta(meta);
+  const { bulbs, bulbDimColors, snowGlobe } = readChristmasMeta(meta);
 
   // The garland's and the tree's bulbs, as one string (their order in scene.json).
   const lights = createStringLights({
@@ -27,6 +28,18 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     // Slow, so the room stays calm: each bulb dips once every few seconds.
     twinklesPerSecond: { min: 0.15, max: 0.4 },
     seed: 32,
+  });
+
+  // The snow globe on the desk. Its water is thick, so a shake swirls the flakes for a
+  // couple of seconds and they then take ten or so to sink and settle.
+  const globe = createSnowGlobe({
+    ...snowGlobe,
+    flakeCount: 24,
+    sinkSpeed: { min: 0.6, max: 1.4 },
+    shakeSpeed: 18,
+    dragPerSecond: 0.15,
+    colors: [9, 9, 8],
+    seed: 36,
   });
 
   // A small bell for the lights changing pattern: two quick strikes, "チリン". The partials
@@ -74,7 +87,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   });
 
   // A click on the garland or the tree moves the lights on to their next blink pattern.
-  const hotspots = ["tree", "garland"].map((id) => ({
+  const lightHotspots = ["tree", "garland"].map((id) => ({
     id,
     area: requireRect(meta, id),
     onClick: () => {
@@ -82,6 +95,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
       bell.play();
     },
   }));
+  const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
 
-  return { lights, hotspots, sounds: [musicBox, bell] };
+  return { effects: [lights, globe], hotspots: [...lightHotspots, globeHotspot], sounds: [musicBox, bell] };
 }

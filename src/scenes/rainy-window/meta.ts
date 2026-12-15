@@ -1,5 +1,5 @@
 import { isRect } from "../../engine/assets";
-import type { PaletteIndex, Rect, SceneMeta } from "../../engine/types";
+import type { PaletteIndex, Point, Rect, SceneMeta } from "../../engine/types";
 import type { Bulb } from "../../effects/stringLights";
 import type { WindowLight } from "../../effects/windowLights";
 
@@ -48,6 +48,8 @@ export interface ChristmasMeta {
   /** The fairy lights on the garland and the tree, in string order. */
   readonly bulbs: readonly Bulb[];
   readonly bulbDimColors: ReadonlyMap<PaletteIndex, PaletteIndex>;
+  /** Inside of the snow globe's dome, and the top of the snow on its floor. */
+  readonly snowGlobe: { readonly center: Point; readonly radius: number; readonly groundY: number };
 }
 
 export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
@@ -66,13 +68,20 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     return !!pair && isPaletteIndex(pair.lit) && isPaletteIndex(pair.dim);
   };
 
-  const { bulbs, bulbDimColors } = meta;
+  const { bulbs, bulbDimColors, snowGlobe } = meta;
   if (!Array.isArray(bulbs) || !bulbs.every(isBulb)) fail("bulbs must be a list of {x, y, color}");
   if (!Array.isArray(bulbDimColors) || !bulbDimColors.every(isDimPair)) {
     fail("bulbDimColors must be a list of {lit, dim}");
   }
 
+  const globe = snowGlobe as Partial<Record<"x" | "y" | "radius" | "groundY", unknown>> | null;
+  if (!globe || ![globe.x, globe.y, globe.radius, globe.groundY].every(Number.isInteger)) {
+    fail("snowGlobe must be {x, y, radius, groundY}");
+  }
+  const { x, y, radius, groundY } = globe as Record<"x" | "y" | "radius" | "groundY", number>;
+
   return {
+    snowGlobe: { center: { x, y }, radius, groundY },
     bulbs: bulbs as Bulb[],
     bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
   };

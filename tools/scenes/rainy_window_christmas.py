@@ -54,6 +54,12 @@ TREE_TOP_Y = 96
 TREE_TIERS = [(124, 152, 8, 23), (108, 134, 6, 19), (TREE_TOP_Y, 118, 1, 14)]
 
 GARLAND_SAG = 7
+
+# Snow globe on the desk, in front of the lower left pane
+GLOBE_X = 134
+GLOBE_R = 8                       # outer radius of the glass dome
+GLOBE_CY = DESK_Y - 5 - GLOBE_R   # dome centre; it sits on a 5 px base
+GLOBE_GROUND_Y = GLOBE_CY + 4     # top of the snow inside, where the flakes settle
 GARLAND_SWAGS = 3
 
 
@@ -77,6 +83,7 @@ class Christmas(room.Look):
         draw_stocking(px)
         draw_calendar_marks(px)
         draw_cocoa(px)
+        draw_snow_globe(px)
 
     def window_light_color(self, color):
         # The town's cool white windows would turn red with the merged slot
@@ -86,6 +93,8 @@ class Christmas(room.Look):
         return {
             "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
             "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
+            "snowGlobe": rect_json(GLOBE_X - GLOBE_R - 1, GLOBE_CY - GLOBE_R - 1,
+                                   GLOBE_X + GLOBE_R + 1, DESK_Y + 1),
         }
 
     def extra_meta(self):
@@ -93,6 +102,10 @@ class Christmas(room.Look):
         return {
             "bulbs": [{"x": x, "y": y, "color": c} for x, y, c in self.bulbs],
             "bulbDimColors": [{"lit": lit, "dim": dim} for lit, dim in BULB_DIM.items()],
+            # the flakes inside are drawn by the web version within this circle, above the ground
+            # (one pixel inside the rim, so flakes never sit on the glass itself)
+            "snowGlobe": {"x": GLOBE_X, "y": GLOBE_CY, "radius": GLOBE_R - 2,
+                          "groundY": GLOBE_GROUND_Y},
         }
 
 
@@ -235,6 +248,47 @@ def draw_cocoa(px):
     px[DESK_Y - 13][MUG_X + 2] = 9
     rect(px, MUG_X - 7, DESK_Y - 8, MUG_X + 3, DESK_Y - 6, RED)
     rect(px, MUG_X + 3, DESK_Y - 8, MUG_X + 7, DESK_Y - 6, 10)
+
+
+def in_globe(x, y, radius):
+    """Pixel centres within `radius` of the dome's centre."""
+    return math.hypot(x + 0.5 - (GLOBE_X + 0.5), y + 0.5 - (GLOBE_CY + 0.5)) <= radius
+
+
+def draw_snow_globe(px):
+    """A glass dome on a wooden base, with a little house in the snow inside."""
+    # base
+    rect(px, GLOBE_X - 7, DESK_Y - 5, GLOBE_X + 7, DESK_Y, 11)
+    rect(px, GLOBE_X - 7, DESK_Y - 5, GLOBE_X + 7, DESK_Y - 4, 12)
+    rect(px, GLOBE_X + 3, DESK_Y - 4, GLOBE_X + 7, DESK_Y, 10)
+    rect(px, GLOBE_X - 8, DESK_Y, GLOBE_X + 8, DESK_Y + 1, 10)   # contact shadow
+
+    # dome: dark night inside, a pale rim, snow ground at the bottom
+    for y in range(GLOBE_CY - GLOBE_R - 1, GLOBE_CY + GLOBE_R + 1):
+        for x in range(GLOBE_X - GLOBE_R - 1, GLOBE_X + GLOBE_R + 1):
+            if not in_globe(x, y, GLOBE_R) or y >= DESK_Y - 5:
+                continue
+            if not in_globe(x, y, GLOBE_R - 1):
+                px[y][x] = 6
+            elif y >= GLOBE_GROUND_Y:
+                px[y][x] = 9 if y == GLOBE_GROUND_Y else 8
+            else:
+                px[y][x] = 2
+
+    # house standing in the snow: lit window, red roof with snow on it
+    hx, ground = GLOBE_X, GLOBE_GROUND_Y
+    rect(px, hx - 3, ground - 4, hx + 3, ground, 12)
+    rect(px, hx + 1, ground - 4, hx + 3, ground, 11)
+    px[ground - 3][hx - 2] = px[ground - 3][hx - 1] = 14   # window
+    rect(px, hx + 1, ground - 2, hx + 2, ground, 10)        # door
+    for i, y in enumerate(range(ground - 7, ground - 4)):   # roof
+        for x in range(hx - 1 - i, hx + 1 + i):
+            px[y][x] = RED
+    px[ground - 7][hx - 1] = px[ground - 7][hx] = 9          # snow on the ridge
+
+    # glint on the glass, top left
+    for x, y in ((GLOBE_X - 5, GLOBE_CY - 4), (GLOBE_X - 4, GLOBE_CY - 5), (GLOBE_X - 5, GLOBE_CY - 3)):
+        px[y][x] = 9
 
 
 def export(out_dir):

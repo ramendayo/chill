@@ -175,8 +175,8 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
             // still short of reading as a faulty bulb.
             flicker: { depth: 0.32, periodSeconds: 4 },
           },
-          // The bulbs sit on the garland and tree in room.png and light up whatever the lamp does.
-          ...(christmas ? [{ kind: "effect", effect: christmas.lights } satisfies LayerSpec] : []),
+          // The bulbs and the globe's flakes sit on things in room.png, whatever the lamp does.
+          ...(christmas?.effects ?? []).map((effect): LayerSpec => ({ kind: "effect", effect })),
           { kind: "effect", effect: pullChain },
           { kind: "effect", effect: steam },
           { kind: "effect", effect: plantLeaves },
@@ -212,7 +212,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
               lampSwitch.play(lamp.isOn);
             },
           },
-          // Last, so the garland wins over the top of the panes it hangs across.
+          // Last, so the garland and the snow globe win over the panes they cover.
           ...(christmas?.hotspots ?? []),
         ],
         sounds: {
