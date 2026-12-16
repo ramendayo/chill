@@ -52,6 +52,8 @@ export interface ChristmasMeta {
   readonly snowGlobe: { readonly center: Point; readonly radius: number; readonly groundY: number };
   /** Bottom pixel of the candle's flame, just above the wick. */
   readonly candleFlame: Point;
+  /** The music box's body as room.png draws it, and how tall its lid stands open. */
+  readonly musicBox: { readonly x0: number; readonly x1: number; readonly top: number; readonly lidOpenHeight: number };
   /** The illuminations outside: one string per lit building, in the order it lights up. */
   readonly townLights: readonly (readonly Bulb[])[];
 }
@@ -72,7 +74,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     return !!pair && isPaletteIndex(pair.lit) && isPaletteIndex(pair.dim);
   };
 
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights } = meta;
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox } = meta;
   if (!Array.isArray(bulbs) || !bulbs.every(isBulb)) fail("bulbs must be a list of {x, y, color}");
   const isBulbString = (value: unknown): value is Bulb[] => Array.isArray(value) && value.every(isBulb);
   if (!Array.isArray(townLights) || !townLights.every(isBulbString)) {
@@ -88,6 +90,11 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
   }
   const { x, y, radius, groundY } = globe as Record<"x" | "y" | "radius" | "groundY", number>;
 
+  const box = musicBox as Partial<Record<"x0" | "x1" | "top" | "lidOpenHeight", unknown>> | null;
+  if (!box || ![box.x0, box.x1, box.top, box.lidOpenHeight].every(Number.isInteger)) {
+    fail("musicBox must be {x0, x1, top, lidOpenHeight}");
+  }
+
   const flame = candleFlame as Partial<Record<"x" | "y", unknown>> | null;
   if (!flame || !Number.isInteger(flame.x) || !Number.isInteger(flame.y)) fail("candleFlame must be {x, y}");
 
@@ -95,6 +102,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     snowGlobe: { center: { x, y }, radius, groundY },
     candleFlame: flame as Point,
     townLights: townLights as Bulb[][],
+    musicBox: box as Record<"x0" | "x1" | "top" | "lidOpenHeight", number>,
     bulbs: bulbs as Bulb[],
     bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
   };

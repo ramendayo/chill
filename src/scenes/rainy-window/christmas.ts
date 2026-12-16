@@ -2,11 +2,12 @@ import { requireRect } from "../../engine/assets";
 import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
 import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
+import { createOpeningMusicBox } from "../../effects/openingMusicBox";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
 import { createTownLights } from "../../effects/townLights";
 import { createBell } from "../../sounds/bell";
-import { createMusicBox } from "../../sounds/musicBox";
+import { createMusicBox, createMusicBoxPlayer } from "../../sounds/musicBox";
 import { readChristmasMeta, readRainyWindowMeta } from "./meta";
 import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
 
@@ -23,7 +24,7 @@ export interface ChristmasDecor {
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights } = readChristmasMeta(meta);
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox: box } = readChristmasMeta(meta);
   const room = readRainyWindowMeta(meta);
 
   // The garland's and the tree's bulbs, as one string (their order in scene.json).
@@ -122,28 +123,67 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   // The music box on the desk in front of the window, playing Silent Night now and then. A steel tine is
   // mostly its fundamental, with a bright overtone at about 6.3× (a clamped bar's second
   // mode) that gives the "ting" of the pluck and fades quickly.
+  // Its look and its sound follow one player, so the box opens and turns whether or not
+  // sound is on. It plays by itself now and then; a click on it plays it at once.
+  const musicBoxPlayer = createMusicBoxPlayer({
+    tuneBeats: SILENT_NIGHT_BEATS,
+    // An eighth note; about 66 dotted quarters a minute, a slow lullaby.
+    beatSeconds: 0.3,
+    tempoVariation: 0.04,
+    // The lid's opening, so the first note comes as the fir starts to turn.
+    leadInSeconds: 1,
+    firstPlay: { minSeconds: 4, maxSeconds: 8 },
+    // The tune takes about 45 s; long quiet spells between keep it from becoming a loop.
+    gap: { minSeconds: 40, maxSeconds: 75 },
+    seed: 35,
+  });
   const musicBox = createMusicBox({
     // Measured offline at about 0.03 RMS while playing: a little under the rain's whole
     // mix, so the box sits in the background like the rain does in the other look.
     gain: 0.13,
     tune: SILENT_NIGHT,
-    tuneBeats: SILENT_NIGHT_BEATS,
-    // An eighth note; about 66 dotted quarters a minute, a slow lullaby.
-    beatSeconds: 0.3,
+    player: musicBoxPlayer,
     partials: [
       { ratio: 1, weight: 1, decayScale: 1 },
       { ratio: 2, weight: 0.05, decayScale: 0.5 },
       { ratio: 6.27, weight: 0.18, decayScale: 0.15 },
     ],
     ringSecondsAtA5: 1.8,
-    firstPlay: { minSeconds: 4, maxSeconds: 8 },
-    // The tune takes about 45 s; long quiet spells between keep it from becoming a loop.
-    gap: { minSeconds: 40, maxSeconds: 75 },
-    tempoVariation: 0.04,
+    // A third of the way in from the left, where it stands on the desk.
     pan: -0.35,
     muffleHz: 5000,
-    seed: 35,
   });
+  const musicBoxLook = createOpeningMusicBox({
+    body: box,
+    isPlaying: () => musicBoxPlayer.playback !== undefined,
+    lidHeight: { shut: 2, open: box.lidOpenHeight },
+    openSeconds: 0.5,
+    // One slow turn every 2.5 s, like a figure on a real box; it runs down over 1.5 s.
+    turnsPerSecond: 0.4,
+    windSeconds: 1.5,
+    notes: { everySeconds: { min: 1.5, max: 3 }, risePerSecond: 4, lifeSeconds: 3.5 },
+    colors: {
+      wood: 11,
+      woodLight: 12,
+      lining: 7,
+      liningShadow: 10,
+      turntable: 13,
+      fir: 15,
+      firLight: 16,
+      star: 14,
+      baubles: [7, 13],
+      note: 14,
+    },
+    seed: 39,
+  });
+  // The player keeps time with the scene, so it is stepped along with the box's look.
+  const musicBoxEffect: Effect = {
+    update(step) {
+      musicBoxPlayer.update(step);
+      musicBoxLook.update(step);
+    },
+    draw: (frame) => musicBoxLook.draw(frame),
+  };
 
   // A click on the garland or the tree moves the lights on to their next blink pattern.
   const lightHotspots = ["tree", "garland"].map((id) => ({
@@ -156,12 +196,13 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   }));
   const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
   const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
+  const musicBoxHotspot = { id: "musicBox", area: requireRect(meta, "musicBox"), onClick: () => musicBoxPlayer.play() };
 
   return {
     // The glow first, so the bulbs stay on top of their own light.
-    effects: [glow, lights, globe, candle],
+    effects: [glow, lights, globe, candle, musicBoxEffect],
     outsideEffects: [town],
-    hotspots: [...lightHotspots, globeHotspot, candleHotspot],
+    hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot],
     sounds: [musicBox, bell],
     setLampOn: (on) => glow.setRoomDark(!on),
   };

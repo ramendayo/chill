@@ -73,6 +73,7 @@ SNOWFLAKE_STICKERS = [(106, 47), (180, 43), (209, 52)]
 MUSIC_BOX_X = 106               # centre; on the desk between the left curtain and the snow globe
 MUSIC_BOX_W = 16
 MUSIC_BOX_BODY_H = 7
+MUSIC_BOX_LID_OPEN_H = 10       # the open lid stands this tall behind the box
 # Lights along the near buildings' roofs, just under the snow, one building after another
 # in this order of colour runs; None leaves a building dark, so the town is not all lit up.
 # Pale gold rather than the windows' gold, so the lights do not read as more windows.
@@ -135,6 +136,10 @@ class Christmas(room.Look):
             "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
             "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
             "candle": rect_json(CANDLE_X - 5, CANDLE_TOP_Y - 7, CANDLE_X + 6, DESK_Y + 1),
+            # the box with its lid open, and the key
+            "musicBox": rect_json(MUSIC_BOX_X - MUSIC_BOX_W // 2 - 1,
+                                  DESK_Y - MUSIC_BOX_BODY_H - MUSIC_BOX_LID_OPEN_H - 1,
+                                  MUSIC_BOX_X + MUSIC_BOX_W // 2 + 3, DESK_Y + 1),
             "snowGlobe": rect_json(GLOBE_X - GLOBE_R - 1, GLOBE_CY - GLOBE_R - 1,
                                    GLOBE_X + GLOBE_R + 1, DESK_Y + 1),
         }
@@ -147,6 +152,10 @@ class Christmas(room.Look):
             # one string per lit roof, left to right: the web version relights a roof from one end
             "townLights": [[{"x": x, "y": y, "color": c} for x, y, c in string]
                            for string in self.town_lights],
+            # the box's body as drawn (columns x0..x1 exclusive, top row): the web version
+            # draws the lid on it and the fir rising out of it
+            "musicBox": {"x0": MUSIC_BOX_X - MUSIC_BOX_W // 2, "x1": MUSIC_BOX_X + MUSIC_BOX_W // 2,
+                         "top": DESK_Y - MUSIC_BOX_BODY_H, "lidOpenHeight": MUSIC_BOX_LID_OPEN_H},
             # the flame sits on the wick, just above the top of the wax
             "candleFlame": {"x": CANDLE_X, "y": CANDLE_TOP_Y - 2},
             # the flakes inside are drawn by the web version within this circle, above the ground
@@ -433,35 +442,20 @@ def draw_cards(px):
 
 
 def draw_music_box(px):
-    """The music box the Silent Night comes from: a wooden box with its lid standing open,
-    lined in red, and a little fir with a gold star on the turntable in front of it."""
+    """The music box the Silent Night comes from: a wooden box with a gold band and a
+    winding key. Its lid, and the little fir that rises and turns on the turntable inside
+    while it plays, are drawn by the web version (src/effects/openingMusicBox.ts)."""
     x0, x1 = MUSIC_BOX_X - MUSIC_BOX_W // 2, MUSIC_BOX_X + MUSIC_BOX_W // 2
     body_top = DESK_Y - MUSIC_BOX_BODY_H
-    lid_top = body_top - 10
-    # lid, open and standing behind the box: a wooden frame round the red lining
-    rect(px, x0, lid_top, x1, body_top, 11)
-    rect(px, x0 + 1, lid_top + 1, x1 - 1, body_top, RED)
-    rect(px, x1 - 3, lid_top + 1, x1 - 1, body_top, 10)       # lining in the lid's shadow
-    rect(px, x0, lid_top, x1, lid_top + 1, 12)
-    # body: wood with a gold band, darker on the right as the lamp is off to that side
+    # darker on the right, as the lamp is off to that side
     rect(px, x0, body_top, x1, DESK_Y, 11)
     rect(px, x1 - 4, body_top, x1, DESK_Y, 10)
-    rect(px, x0, body_top, x1, body_top + 1, 12)              # top edge
     rect(px, x0, body_top + 3, x1, body_top + 4, 13)          # gold band
     px[body_top + 3][x1 - 1] = px[body_top + 3][x1 - 2] = 12
     rect(px, x0 - 1, DESK_Y, x1 + 1, DESK_Y + 1, 10)          # contact shadow
     # winding key on the right side
     px[body_top + 3][x1] = 13
     rect(px, x1 + 1, body_top + 2, x1 + 2, body_top + 5, 13)
-    # the turntable and the little fir on it
-    rect(px, MUSIC_BOX_X - 3, body_top - 1, MUSIC_BOX_X + 3, body_top, 13)
-    for i, half in enumerate((0, 1, 1, 2, 2, 3)):
-        y = body_top - 7 + i
-        for x in range(MUSIC_BOX_X - half, MUSIC_BOX_X + half + 1):
-            px[y][x] = 16 if x < MUSIC_BOX_X else 15
-    px[body_top - 8][MUSIC_BOX_X] = 14                         # star
-    px[body_top - 4][MUSIC_BOX_X + 1] = RED                    # baubles
-    px[body_top - 3][MUSIC_BOX_X - 2] = 13
 
 
 def export(out_dir):
@@ -478,6 +472,10 @@ def preview(out_dir):
             base[y][x] = 9 if rng.random() < 0.5 else 8
     for x, y, c in LOOK.bulbs:
         base[y][x] = c
+    # the music box's lid, lying shut as the web version starts it
+    box_top = DESK_Y - MUSIC_BOX_BODY_H
+    rect(base, MUSIC_BOX_X - MUSIC_BOX_W // 2, box_top - 2, MUSIC_BOX_X + MUSIC_BOX_W // 2, box_top, 11)
+    rect(base, MUSIC_BOX_X - MUSIC_BOX_W // 2, box_top - 2, MUSIC_BOX_X + MUSIC_BOX_W // 2, box_top - 1, 12)
     for string in LOOK.town_lights:
         for x, y, c in string:
             if base[y][x] == LOOK.near_building:   # not behind the window frame or the desk
