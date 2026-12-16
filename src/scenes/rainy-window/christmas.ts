@@ -31,12 +31,14 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   });
 
   // The snow globe on the desk. Its water is thick, so a shake swirls the flakes for a
-  // couple of seconds and they then take ten or so to sink and settle.
+  // few seconds and they then slowly sink and settle.
   const globe = createSnowGlobe({
     ...snowGlobe,
-    flakeCount: 24,
-    sinkSpeed: { min: 0.6, max: 1.4 },
-    shakeSpeed: 18,
+    // Sized for a dome 20 px across inside: enough flakes to fill it after a shake, and
+    // a sink slow enough that they take 10–15 seconds to reach the ground.
+    flakeCount: 60,
+    sinkSpeed: { min: 1, max: 2.2 },
+    shakeSpeed: 28,
     dragPerSecond: 0.15,
     colors: [9, 9, 8],
     seed: 36,

@@ -57,9 +57,10 @@ GARLAND_SAG = 7
 
 # Snow globe on the desk, in front of the lower left pane
 GLOBE_X = 134
-GLOBE_R = 8                       # outer radius of the glass dome
-GLOBE_CY = DESK_Y - 5 - GLOBE_R   # dome centre; it sits on a 5 px base
-GLOBE_GROUND_Y = GLOBE_CY + 4     # top of the snow inside, where the flakes settle
+GLOBE_R = 12                              # outer radius of the glass dome
+GLOBE_BASE_H = 6                          # height of the wooden base it sits on
+GLOBE_CY = DESK_Y - GLOBE_BASE_H - GLOBE_R  # dome centre
+GLOBE_GROUND_Y = GLOBE_CY + 6             # top of the snow inside, where the flakes settle
 GARLAND_SWAGS = 3
 
 
@@ -256,17 +257,20 @@ def in_globe(x, y, radius):
 
 
 def draw_snow_globe(px):
-    """A glass dome on a wooden base, with a little house in the snow inside."""
-    # base
-    rect(px, GLOBE_X - 7, DESK_Y - 5, GLOBE_X + 7, DESK_Y, 11)
-    rect(px, GLOBE_X - 7, DESK_Y - 5, GLOBE_X + 7, DESK_Y - 4, 12)
-    rect(px, GLOBE_X + 3, DESK_Y - 4, GLOBE_X + 7, DESK_Y, 10)
-    rect(px, GLOBE_X - 8, DESK_Y, GLOBE_X + 8, DESK_Y + 1, 10)   # contact shadow
+    """A glass dome on a wooden base, with a little house and a fir in the snow inside."""
+    base_top = DESK_Y - GLOBE_BASE_H
+    # base, with a gold band round it
+    rect(px, GLOBE_X - 10, base_top, GLOBE_X + 10, DESK_Y, 11)
+    rect(px, GLOBE_X - 10, base_top, GLOBE_X + 10, base_top + 1, 12)
+    rect(px, GLOBE_X + 5, base_top + 1, GLOBE_X + 10, DESK_Y, 10)
+    rect(px, GLOBE_X - 10, base_top + 3, GLOBE_X + 5, base_top + 4, 13)
+    rect(px, GLOBE_X + 5, base_top + 3, GLOBE_X + 10, base_top + 4, 12)
+    rect(px, GLOBE_X - 11, DESK_Y, GLOBE_X + 11, DESK_Y + 1, 10)   # contact shadow
 
     # dome: dark night inside, a pale rim, snow ground at the bottom
-    for y in range(GLOBE_CY - GLOBE_R - 1, GLOBE_CY + GLOBE_R + 1):
+    for y in range(GLOBE_CY - GLOBE_R - 1, base_top):
         for x in range(GLOBE_X - GLOBE_R - 1, GLOBE_X + GLOBE_R + 1):
-            if not in_globe(x, y, GLOBE_R) or y >= DESK_Y - 5:
+            if not in_globe(x, y, GLOBE_R):
                 continue
             if not in_globe(x, y, GLOBE_R - 1):
                 px[y][x] = 6
@@ -275,20 +279,31 @@ def draw_snow_globe(px):
             else:
                 px[y][x] = 2
 
-    # house standing in the snow: lit window, red roof with snow on it
-    hx, ground = GLOBE_X, GLOBE_GROUND_Y
-    rect(px, hx - 3, ground - 4, hx + 3, ground, 12)
-    rect(px, hx + 1, ground - 4, hx + 3, ground, 11)
-    px[ground - 3][hx - 2] = px[ground - 3][hx - 1] = 14   # window
-    rect(px, hx + 1, ground - 2, hx + 2, ground, 10)        # door
-    for i, y in enumerate(range(ground - 7, ground - 4)):   # roof
-        for x in range(hx - 1 - i, hx + 1 + i):
+    # house standing in the snow: two lit windows, a door, red roof with snow on the ridge
+    hx, ground = GLOBE_X - 1, GLOBE_GROUND_Y
+    rect(px, hx - 4, ground - 6, hx + 5, ground, 12)
+    rect(px, hx + 2, ground - 6, hx + 5, ground, 11)
+    rect(px, hx - 3, ground - 5, hx - 1, ground - 3, 14)    # windows
+    rect(px, hx, ground - 5, hx + 1, ground - 3, 14)
+    rect(px, hx + 2, ground - 4, hx + 4, ground, 10)       # door
+    rect(px, hx + 3, ground - 12, hx + 5, ground - 8, 11)  # chimney
+    for i, y in enumerate(range(ground - 10, ground - 6)):  # roof
+        for x in range(hx - 1 - i * 2 + (i > 1), hx + 2 + i * 2 - (i > 1)):
             px[y][x] = RED
-    px[ground - 7][hx - 1] = px[ground - 7][hx] = 9          # snow on the ridge
+    rect(px, hx - 1, ground - 11, hx + 2, ground - 10, 9)  # snow on the ridge
+    rect(px, hx + 3, ground - 13, hx + 5, ground - 12, 9)  # and on the chimney
 
-    # glint on the glass, top left
-    for x, y in ((GLOBE_X - 5, GLOBE_CY - 4), (GLOBE_X - 4, GLOBE_CY - 5), (GLOBE_X - 5, GLOBE_CY - 3)):
-        px[y][x] = 9
+    # a small fir beside it
+    fx = GLOBE_X + 7
+    for i, y in enumerate(range(ground - 6, ground)):
+        half = (i + 1) // 2
+        for x in range(fx - half, fx + half + 1):
+            px[y][x] = 16 if x < fx and i % 2 else 15
+    px[ground - 7][fx] = 9
+
+    # glint on the glass, curving along the top left
+    for dx, dy in ((-8, -4), (-8, -5), (-7, -6), (-6, -7), (-5, -8)):
+        px[GLOBE_CY + dy][GLOBE_X + dx] = 9
 
 
 def export(out_dir):
