@@ -119,7 +119,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     seed: 34,
   });
 
-  // A music box over by the tree, playing Silent Night now and then. A steel tine is
+  // The music box on the desk in front of the window, playing Silent Night now and then. A steel tine is
   // mostly its fundamental, with a bright overtone at about 6.3× (a clamped bar's second
   // mode) that gives the "ting" of the pluck and fades quickly.
   const musicBox = createMusicBox({

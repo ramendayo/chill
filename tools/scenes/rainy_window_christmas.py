@@ -70,6 +70,9 @@ CANDLE_X = 222                  # on the desk between the mug and the books
 CANDLE_TOP_Y = DESK_Y - 14      # top of the wax; the web version draws the flame above it
 # paper snowflakes stuck on the upper panes (centres), clear of the garland and the mullion
 SNOWFLAKE_STICKERS = [(106, 47), (180, 43), (209, 52)]
+MUSIC_BOX_X = 106               # centre; on the desk between the left curtain and the snow globe
+MUSIC_BOX_W = 16
+MUSIC_BOX_BODY_H = 7
 # Lights along the near buildings' roofs, just under the snow, one building after another
 # in this order of colour runs; None leaves a building dark, so the town is not all lit up.
 # Pale gold rather than the windows' gold, so the lights do not read as more windows.
@@ -121,6 +124,7 @@ class Christmas(room.Look):
         draw_candle(px)
         draw_snowflake_stickers(px)
         draw_cards(px)
+        draw_music_box(px)
 
     def window_light_color(self, color):
         # The town's cool white windows would turn red with the merged slot
@@ -426,6 +430,38 @@ def draw_cards(px):
     for dx, dy in ((0, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (1, 1)):
         px[sy + dy][sx + dx] = 13
     rect(px, x1, SHELF_Y - 1, x1 + 6, SHELF_Y, RED)          # ribbon along the bottom
+
+
+def draw_music_box(px):
+    """The music box the Silent Night comes from: a wooden box with its lid standing open,
+    lined in red, and a little fir with a gold star on the turntable in front of it."""
+    x0, x1 = MUSIC_BOX_X - MUSIC_BOX_W // 2, MUSIC_BOX_X + MUSIC_BOX_W // 2
+    body_top = DESK_Y - MUSIC_BOX_BODY_H
+    lid_top = body_top - 10
+    # lid, open and standing behind the box: a wooden frame round the red lining
+    rect(px, x0, lid_top, x1, body_top, 11)
+    rect(px, x0 + 1, lid_top + 1, x1 - 1, body_top, RED)
+    rect(px, x1 - 3, lid_top + 1, x1 - 1, body_top, 10)       # lining in the lid's shadow
+    rect(px, x0, lid_top, x1, lid_top + 1, 12)
+    # body: wood with a gold band, darker on the right as the lamp is off to that side
+    rect(px, x0, body_top, x1, DESK_Y, 11)
+    rect(px, x1 - 4, body_top, x1, DESK_Y, 10)
+    rect(px, x0, body_top, x1, body_top + 1, 12)              # top edge
+    rect(px, x0, body_top + 3, x1, body_top + 4, 13)          # gold band
+    px[body_top + 3][x1 - 1] = px[body_top + 3][x1 - 2] = 12
+    rect(px, x0 - 1, DESK_Y, x1 + 1, DESK_Y + 1, 10)          # contact shadow
+    # winding key on the right side
+    px[body_top + 3][x1] = 13
+    rect(px, x1 + 1, body_top + 2, x1 + 2, body_top + 5, 13)
+    # the turntable and the little fir on it
+    rect(px, MUSIC_BOX_X - 3, body_top - 1, MUSIC_BOX_X + 3, body_top, 13)
+    for i, half in enumerate((0, 1, 1, 2, 2, 3)):
+        y = body_top - 7 + i
+        for x in range(MUSIC_BOX_X - half, MUSIC_BOX_X + half + 1):
+            px[y][x] = 16 if x < MUSIC_BOX_X else 15
+    px[body_top - 8][MUSIC_BOX_X] = 14                         # star
+    px[body_top - 4][MUSIC_BOX_X + 1] = RED                    # baubles
+    px[body_top - 3][MUSIC_BOX_X - 2] = 13
 
 
 def export(out_dir):
