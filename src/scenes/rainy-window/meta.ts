@@ -53,7 +53,14 @@ export interface ChristmasMeta {
   /** Bottom pixel of the candle's flame, just above the wick. */
   readonly candleFlame: Point;
   /** The music box's body as room.png draws it, and how tall its lid stands open. */
-  readonly musicBox: { readonly x0: number; readonly x1: number; readonly top: number; readonly lidOpenHeight: number };
+  readonly musicBox: {
+    readonly x0: number;
+    readonly x1: number;
+    readonly top: number;
+    readonly lidOpenHeight: number;
+    /** Middle of the winding key's wings. */
+    readonly key: Point;
+  };
   /** The illuminations outside: one string per lit building, in the order it lights up. */
   readonly townLights: readonly (readonly Bulb[])[];
 }
@@ -90,9 +97,10 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
   }
   const { x, y, radius, groundY } = globe as Record<"x" | "y" | "radius" | "groundY", number>;
 
-  const box = musicBox as Partial<Record<"x0" | "x1" | "top" | "lidOpenHeight", unknown>> | null;
-  if (!box || ![box.x0, box.x1, box.top, box.lidOpenHeight].every(Number.isInteger)) {
-    fail("musicBox must be {x0, x1, top, lidOpenHeight}");
+  const box = musicBox as Partial<Record<"x0" | "x1" | "top" | "lidOpenHeight" | "key", unknown>> | null;
+  const key = box?.key as Partial<Record<"x" | "y", unknown>> | null | undefined;
+  if (!box || ![box.x0, box.x1, box.top, box.lidOpenHeight, key?.x, key?.y].every(Number.isInteger)) {
+    fail("musicBox must be {x0, x1, top, lidOpenHeight, key: {x, y}}");
   }
 
   const flame = candleFlame as Partial<Record<"x" | "y", unknown>> | null;
@@ -102,7 +110,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     snowGlobe: { center: { x, y }, radius, groundY },
     candleFlame: flame as Point,
     townLights: townLights as Bulb[][],
-    musicBox: box as Record<"x0" | "x1" | "top" | "lidOpenHeight", number>,
+    musicBox: box as ChristmasMeta["musicBox"],
     bulbs: bulbs as Bulb[],
     bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
   };

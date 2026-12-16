@@ -140,6 +140,9 @@ class Christmas(room.Look):
             "musicBox": rect_json(MUSIC_BOX_X - MUSIC_BOX_W // 2 - 1,
                                   DESK_Y - MUSIC_BOX_BODY_H - MUSIC_BOX_LID_OPEN_H - 1,
                                   MUSIC_BOX_X + MUSIC_BOX_W // 2 + 3, DESK_Y + 1),
+            # the winding key, wider than it is drawn: it is only a few pixels
+            "musicBoxKey": rect_json(MUSIC_BOX_X + MUSIC_BOX_W // 2 - 1, DESK_Y - MUSIC_BOX_BODY_H - 2,
+                                     MUSIC_BOX_X + MUSIC_BOX_W // 2 + 6, DESK_Y + 1),
             "snowGlobe": rect_json(GLOBE_X - GLOBE_R - 1, GLOBE_CY - GLOBE_R - 1,
                                    GLOBE_X + GLOBE_R + 1, DESK_Y + 1),
         }
@@ -155,7 +158,10 @@ class Christmas(room.Look):
             # the box's body as drawn (columns x0..x1 exclusive, top row): the web version
             # draws the lid on it and the fir rising out of it
             "musicBox": {"x0": MUSIC_BOX_X - MUSIC_BOX_W // 2, "x1": MUSIC_BOX_X + MUSIC_BOX_W // 2,
-                         "top": DESK_Y - MUSIC_BOX_BODY_H, "lidOpenHeight": MUSIC_BOX_LID_OPEN_H},
+                         "top": DESK_Y - MUSIC_BOX_BODY_H, "lidOpenHeight": MUSIC_BOX_LID_OPEN_H,
+                         # middle of the key's wings, beside the shaft on the right side
+                         "key": {"x": MUSIC_BOX_X + MUSIC_BOX_W // 2 + 1,
+                                 "y": DESK_Y - MUSIC_BOX_BODY_H + 3}},
             # the flame sits on the wick, just above the top of the wax
             "candleFlame": {"x": CANDLE_X, "y": CANDLE_TOP_Y - 2},
             # the flakes inside are drawn by the web version within this circle, above the ground
@@ -443,8 +449,8 @@ def draw_cards(px):
 
 def draw_music_box(px):
     """The music box the Silent Night comes from: a wooden box with a gold band and a
-    winding key. Its lid, and the little fir that rises and turns on the turntable inside
-    while it plays, are drawn by the web version (src/effects/openingMusicBox.ts)."""
+    winding key. Its lid, the figure that rises and turns on the turntable inside while it
+    plays, and the key's wings are drawn by the web version (src/effects/openingMusicBox.ts)."""
     x0, x1 = MUSIC_BOX_X - MUSIC_BOX_W // 2, MUSIC_BOX_X + MUSIC_BOX_W // 2
     body_top = DESK_Y - MUSIC_BOX_BODY_H
     # darker on the right, as the lamp is off to that side
@@ -453,9 +459,8 @@ def draw_music_box(px):
     rect(px, x0, body_top + 3, x1, body_top + 4, 13)          # gold band
     px[body_top + 3][x1 - 1] = px[body_top + 3][x1 - 2] = 12
     rect(px, x0 - 1, DESK_Y, x1 + 1, DESK_Y + 1, 10)          # contact shadow
-    # winding key on the right side
+    # the winding key's shaft; its wings are drawn (and turned) by the web version
     px[body_top + 3][x1] = 13
-    rect(px, x1 + 1, body_top + 2, x1 + 2, body_top + 5, 13)
 
 
 def export(out_dir):
@@ -476,6 +481,8 @@ def preview(out_dir):
     box_top = DESK_Y - MUSIC_BOX_BODY_H
     rect(base, MUSIC_BOX_X - MUSIC_BOX_W // 2, box_top - 2, MUSIC_BOX_X + MUSIC_BOX_W // 2, box_top, 11)
     rect(base, MUSIC_BOX_X - MUSIC_BOX_W // 2, box_top - 2, MUSIC_BOX_X + MUSIC_BOX_W // 2, box_top - 1, 12)
+    # and the key's wings at rest, flat to the front (five tall, as the web version draws them)
+    rect(base, MUSIC_BOX_X + MUSIC_BOX_W // 2 + 1, box_top + 1, MUSIC_BOX_X + MUSIC_BOX_W // 2 + 2, box_top + 6, 13)
     for string in LOOK.town_lights:
         for x, y, c in string:
             if base[y][x] == LOOK.near_building:   # not behind the window frame or the desk

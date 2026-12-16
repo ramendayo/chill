@@ -360,6 +360,12 @@
       "w": 20,
       "h": 19
     },
+    "musicBoxKey": {
+      "x": 113,
+      "y": 113,
+      "w": 7,
+      "h": 10
+    },
     "snowGlobe": {
       "x": 121,
       "y": 91,
@@ -1041,7 +1047,11 @@
     "x0": 98,
     "x1": 114,
     "top": 115,
-    "lidOpenHeight": 10
+    "lidOpenHeight": 10,
+    "key": {
+      "x": 115,
+      "y": 118
+    }
   },
   "candleFlame": {
     "x": 222,

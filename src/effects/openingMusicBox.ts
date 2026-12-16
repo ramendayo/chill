@@ -1,7 +1,7 @@
 import { ditherOn } from "../engine/dither";
 import type { FrameBuffer } from "../engine/framebuffer";
 import { Random } from "../engine/random";
-import type { Effect, PaletteIndex } from "../engine/types";
+import type { Effect, PaletteIndex, Point } from "../engine/types";
 
 /** One row of a figure turned like a chess piece, top to bottom. */
 export interface TurnedRow {
@@ -40,6 +40,11 @@ export interface OpeningMusicBoxOptions {
   readonly body: { readonly x0: number; readonly x1: number; readonly top: number };
   /** The song playing, by index, or undefined while the box is quiet. */
   readonly playingSong: () => number | undefined;
+  /** The winding key on the box's side: the middle of its wings, which turn while the box is wound. */
+  readonly key: Point;
+  /** Whether the box is wound to keep playing; the key turns as the spring runs. */
+  readonly isWound: () => boolean;
+  readonly keyTurnsPerSecond: number;
   /** The figure for each song, by the same index. */
   readonly figures: readonly [MusicBoxFigure, ...MusicBoxFigure[]];
   /** Height of the lid lying shut on the box, and standing open behind it. */
@@ -64,6 +69,8 @@ export interface OpeningMusicBoxOptions {
     readonly liningShadow: PaletteIndex;
     readonly turntable: PaletteIndex;
     readonly note: PaletteIndex;
+    readonly key: PaletteIndex;
+    readonly keyShine: PaletteIndex;
   };
   readonly seed: number;
 }
@@ -90,6 +97,8 @@ export function createOpeningMusicBox(options: OpeningMusicBoxOptions): Effect {
   let spin = 0;
   let angle = 0;
   let untilNote = 0;
+  /** The key's turn; 0 (and every half turn) shows its wings flat to the front. */
+  let keyAngle = 0;
   const floating: { x: number; age: number; phase: number }[] = [];
 
   const approach = (value: number, target: number, change: number): number =>
@@ -152,6 +161,10 @@ export function createOpeningMusicBox(options: OpeningMusicBoxOptions): Effect {
       const wantSpin = playing !== undefined && figureUp >= 1;
       spin = approach(spin, wantSpin ? 1 : 0, step / options.windSeconds);
       angle += step * spin * options.turnsPerSecond * Math.PI * 2;
+      const keyTurn = step * options.keyTurnsPerSecond * Math.PI * 2;
+      if (options.isWound()) keyAngle += keyTurn;
+      // Unwound, it carries on to the next point where its wings face front and rests there.
+      else keyAngle = Math.min(Math.ceil(keyAngle / Math.PI - 1e-9) * Math.PI, keyAngle + keyTurn);
 
       for (const note of floating) note.age += step;
       while (floating.length > 0 && floating[0]!.age > notes.lifeSeconds) floating.shift();
@@ -173,6 +186,13 @@ export function createOpeningMusicBox(options: OpeningMusicBoxOptions): Effect {
           else if (!frameEdge && height >= 4) color = x >= body.x1 - 3 ? colors.liningShadow : colors.lining;
           frame.plot(x, y, color);
         }
+      }
+      // The key's wings turn round its shaft, which points at us side-on: seen flat they are
+      // five pixels tall, edge-on just the one.
+      const facing = Math.abs(Math.cos(keyAngle));
+      const reach = Math.round(2 * facing);
+      for (let dy = -reach; dy <= reach; dy++) {
+        frame.plot(options.key.x, options.key.y + dy, dy === 0 && facing > 0.9 ? colors.keyShine : colors.key);
       }
       if (figureUp > 0) {
         const figure = figures[figureSong] ?? figures[0];

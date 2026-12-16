@@ -132,6 +132,8 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     leadInSeconds: 1,
     // The old figure sinking and the new one rising.
     switchLeadInSeconds: 0.8,
+    // Wound up, a short breath between songs while the figures swap.
+    loopGapSeconds: 2.5,
     firstPlay: { minSeconds: 4, maxSeconds: 8 },
     // A song takes 25–45 s; long quiet spells between keep it from becoming a loop.
     gap: { minSeconds: 40, maxSeconds: 75 },
@@ -144,8 +146,8 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     // mix, so the box sits in the background like the rain does in the other look.
     gain: 0.13,
     player: musicBoxPlayer,
-    // A dry metal tick, well under the notes.
     switchClick: { hz: 3200, level: 0.35, ringSeconds: 0.04 },
+    winding: { hz: 2600, level: 0.25, ringSeconds: 0.03, ticks: 6, spacingSeconds: 0.05 },
     partials: [
       { ratio: 1, weight: 1, decayScale: 1 },
       { ratio: 2, weight: 0.05, decayScale: 0.5 },
@@ -159,6 +161,10 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   const musicBoxLook = createOpeningMusicBox({
     body: box,
     playingSong: () => musicBoxPlayer.playback?.songIndex,
+    key: box.key,
+    isWound: () => musicBoxPlayer.looping,
+    // A slow half turn a second, as the spring unwinds.
+    keyTurnsPerSecond: 0.5,
     figures: MUSIC_BOX_PROGRAM.map((piece) => piece.figure) as [MusicBoxFigure, ...MusicBoxFigure[]],
     lidHeight: { shut: 2, open: box.lidOpenHeight },
     openSeconds: 0.5,
@@ -167,7 +173,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     turnsPerSecond: 0.4,
     windSeconds: 1.5,
     notes: { everySeconds: { min: 1.5, max: 3 }, risePerSecond: 4, lifeSeconds: 3.5 },
-    colors: { wood: 11, woodLight: 12, lining: 7, liningShadow: 10, turntable: 13, note: 14 },
+    colors: { wood: 11, woodLight: 12, lining: 7, liningShadow: 10, turntable: 13, note: 14, key: 13, keyShine: 14 },
     seed: 39,
   });
   // The player keeps time with the scene, so it is stepped along with the box's look.
@@ -191,12 +197,18 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
   const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
   const musicBoxHotspot = { id: "musicBox", area: requireRect(meta, "musicBox"), onClick: () => musicBoxPlayer.playNext() };
+  // Winding the key sets the box looping through the songs; another click lets it run down.
+  const musicBoxKeyHotspot = {
+    id: "musicBoxKey",
+    area: requireRect(meta, "musicBoxKey"),
+    onClick: () => musicBoxPlayer.setLooping(!musicBoxPlayer.looping),
+  };
 
   return {
     // The glow first, so the bulbs stay on top of their own light.
     effects: [glow, lights, globe, candle, musicBoxEffect],
     outsideEffects: [town],
-    hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot],
+    hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot, musicBoxKeyHotspot],
     sounds: [musicBox, bell],
     setLampOn: (on) => glow.setRoomDark(!on),
   };
