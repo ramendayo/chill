@@ -161,6 +161,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
         layers: [
           { kind: "image", src: "outside.png" },
           { kind: "effect", effect: windowLights },
+          ...(christmas?.outsideEffects ?? []).map((effect): LayerSpec => ({ kind: "effect", effect })),
           ...weather.effects.map((effect): LayerSpec => ({ kind: "effect", effect })),
           { kind: "effect", effect: droplets },
           { kind: "image", src: "room.png" },

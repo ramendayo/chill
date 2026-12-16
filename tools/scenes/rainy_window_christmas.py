@@ -70,6 +70,12 @@ CANDLE_X = 222                  # on the desk between the mug and the books
 CANDLE_TOP_Y = DESK_Y - 14      # top of the wax; the web version draws the flame above it
 # paper snowflakes stuck on the upper panes (centres), clear of the garland and the mullion
 SNOWFLAKE_STICKERS = [(106, 47), (180, 43), (209, 52)]
+# Lights along the near buildings' roofs, just under the snow, one building after another
+# in this order of colour runs; None leaves a building dark, so the town is not all lit up.
+# Pale gold rather than the windows' gold, so the lights do not read as more windows.
+TOWN_LIGHT_STYLES = [[14], None, [RED, 14], [14, 16], None, [14, RED, 13, 16], [14]]
+TOWN_LIGHT_SPACING = 2
+TOWN_LIGHT_DROP = 8   # how far the strings run down a building's sides from the roof
 
 
 class Christmas(room.Look):
@@ -81,6 +87,24 @@ class Christmas(room.Look):
 
     def __init__(self):
         self.bulbs = []  # (x, y, colour), filled in while decorating
+        self.town_lights = []  # per lit roof, its bulbs (x, y, colour) from left to right
+
+    def town_built(self, roofs):
+        self.town_lights = []
+        for i, (x0, x1, top) in enumerate(roofs):
+            colors = TOWN_LIGHT_STYLES[i % len(TOWN_LIGHT_STYLES)]
+            if colors is None or x1 - x0 < 4:
+                continue
+            # One path: up the left side, along the roof in the row under the two rows of
+            # snow (build_outside's snow caps), down the right side. A side cut off by the
+            # window frame gets no drop, as its corner is out of sight.
+            y = top + 2
+            drop = range(y + TOWN_LIGHT_DROP, y, -TOWN_LIGHT_SPACING)
+            path = [(x0, yy) for yy in drop] if x0 > GX0 else []
+            path += [(x, y) for x in range(x0, x1 + 1, TOWN_LIGHT_SPACING)]
+            if x1 < GX1 - 1:
+                path += [(x1, yy) for yy in reversed(drop)]
+            self.town_lights.append([(x, yy, colors[k % len(colors)]) for k, (x, yy) in enumerate(path)])
 
     def decorate_room(self, px):
         self.bulbs = []
@@ -116,6 +140,9 @@ class Christmas(room.Look):
         return {
             "bulbs": [{"x": x, "y": y, "color": c} for x, y, c in self.bulbs],
             "bulbDimColors": [{"lit": lit, "dim": dim} for lit, dim in BULB_DIM.items()],
+            # one string per lit roof, left to right: the web version relights a roof from one end
+            "townLights": [[{"x": x, "y": y, "color": c} for x, y, c in string]
+                           for string in self.town_lights],
             # the flame sits on the wick, just above the top of the wax
             "candleFlame": {"x": CANDLE_X, "y": CANDLE_TOP_Y - 2},
             # the flakes inside are drawn by the web version within this circle, above the ground
@@ -415,4 +442,8 @@ def preview(out_dir):
             base[y][x] = 9 if rng.random() < 0.5 else 8
     for x, y, c in LOOK.bulbs:
         base[y][x] = c
+    for string in LOOK.town_lights:
+        for x, y, c in string:
+            if base[y][x] == LOOK.near_building:   # not behind the window frame or the desk
+                base[y][x] = c
     write_preview(out_dir, "rainy_window_christmas", [to_image(base, PAL)], frame_ms=90)

@@ -4,6 +4,7 @@ import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
+import { createTownLights } from "../../effects/townLights";
 import { createBell } from "../../sounds/bell";
 import { createMusicBox } from "../../sounds/musicBox";
 import { readChristmasMeta, readRainyWindowMeta } from "./meta";
@@ -13,6 +14,8 @@ import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
 export interface ChristmasDecor {
   /** Drawn over room.png: the bulbs, the globe's flakes and the candle flame sit on things it shows. */
   readonly effects: readonly Effect[];
+  /** Drawn over outside.png, behind the falling snow: the illuminations on the buildings. */
+  readonly outsideEffects: readonly Effect[];
   readonly hotspots: readonly Hotspot[];
   readonly sounds: readonly Sound[];
   /** Told when the lamp is switched: with it off, the lights' glow takes over the room. */
@@ -20,7 +23,8 @@ export interface ChristmasDecor {
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame } = readChristmasMeta(meta);
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights } = readChristmasMeta(meta);
+  const room = readRainyWindowMeta(meta);
 
   // The garland's and the tree's bulbs, as one string (their order in scene.json).
   const lights = createStringLights({
@@ -55,9 +59,20 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
       [15, 16],
     ]),
     // The sky and town outside share the wall's colours but are far beyond the room's light.
-    exclude: readRainyWindowMeta(meta).panes,
+    exclude: room.panes,
     // As long as the lamp's own fade, so one light hands over to the other.
     fadeSeconds: 0.5,
+  });
+
+  // Illuminations along the roofs and corners of the buildings outside. Far away, so they
+  // twinkle more slowly than the room's lights and stay in the background; now and then
+  // one building is switched off and back on, lighting up from one end.
+  const town = createTownLights({
+    strings: townLights,
+    offColor: room.windowLightOffColor,
+    twinklesPerSecond: { min: 0.08, max: 0.25 },
+    relight: { gapSeconds: { min: 12, max: 25 }, darkSeconds: 1.2, bulbsPerSecond: 12 },
+    seed: 38,
   });
 
   // The snow globe on the desk. Its water is thick, so a shake swirls the flakes for a
@@ -145,6 +160,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   return {
     // The glow first, so the bulbs stay on top of their own light.
     effects: [glow, lights, globe, candle],
+    outsideEffects: [town],
     hotspots: [...lightHotspots, globeHotspot, candleHotspot],
     sounds: [musicBox, bell],
     setLampOn: (on) => glow.setRoomDark(!on),

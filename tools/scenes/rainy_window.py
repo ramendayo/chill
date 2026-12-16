@@ -78,6 +78,10 @@ class Look:
     def window_light_color(self, color):
         return color
 
+    def town_built(self, roofs):
+        """Called once the town outside is built, with each near building's roof as
+        (x0, x1, top): its visible columns x0..x1 inclusive and its top row."""
+
     def extra_rects(self):
         """Hit areas only this look has, merged into scene.json's "rects"."""
         return {}
@@ -141,11 +145,13 @@ def build_outside(rng, look=PLAIN):
         x += w + rng.randint(0, 3)
     # near buildings with lit windows
     lit = []
+    roofs = []
     x = GX0 - 4
     while x < GX1:
         w = rng.randint(14, 26)
         h = rng.randint(10, 30)
         top = GY1 - h
+        roofs.append((max(x, GX0), min(x + w, GX1) - 1, top))
         for yy in range(top, GY1):
             for xx in range(max(x, GX0), min(x + w, GX1)):
                 sky[(xx, yy)] = look.near_building
@@ -159,6 +165,7 @@ def build_outside(rng, look=PLAIN):
                     sky[(xx + 1, yy)] = c
                     lit.append((xx, yy, c))
         x += w + rng.randint(1, 4)
+    look.town_built(roofs)
     return sky, lit
 
 

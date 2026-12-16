@@ -52,6 +52,8 @@ export interface ChristmasMeta {
   readonly snowGlobe: { readonly center: Point; readonly radius: number; readonly groundY: number };
   /** Bottom pixel of the candle's flame, just above the wick. */
   readonly candleFlame: Point;
+  /** The illuminations outside: one string per lit building, in the order it lights up. */
+  readonly townLights: readonly (readonly Bulb[])[];
 }
 
 export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
@@ -70,8 +72,12 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     return !!pair && isPaletteIndex(pair.lit) && isPaletteIndex(pair.dim);
   };
 
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame } = meta;
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights } = meta;
   if (!Array.isArray(bulbs) || !bulbs.every(isBulb)) fail("bulbs must be a list of {x, y, color}");
+  const isBulbString = (value: unknown): value is Bulb[] => Array.isArray(value) && value.every(isBulb);
+  if (!Array.isArray(townLights) || !townLights.every(isBulbString)) {
+    fail("townLights must be a list of lists of {x, y, color}");
+  }
   if (!Array.isArray(bulbDimColors) || !bulbDimColors.every(isDimPair)) {
     fail("bulbDimColors must be a list of {lit, dim}");
   }
@@ -88,6 +94,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
   return {
     snowGlobe: { center: { x, y }, radius, groundY },
     candleFlame: flame as Point,
+    townLights: townLights as Bulb[][],
     bulbs: bulbs as Bulb[],
     bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
   };
