@@ -3,15 +3,51 @@ import type { FrameBuffer } from "../engine/framebuffer";
 import { Random } from "../engine/random";
 import type { Effect, PaletteIndex } from "../engine/types";
 
+/** One row of a figure turned like a chess piece, top to bottom. */
+export interface TurnedRow {
+  /** Pixels either side of the centre. */
+  readonly half: number;
+  /** The side facing the light, and the side away from it. */
+  readonly light: PaletteIndex;
+  readonly shade: PaletteIndex;
+}
+
+/** Something on the surface of a turned figure (an eye, a bauble), seen only from the front. */
+export interface FigureMark {
+  readonly row: number;
+  /** Where round the figure it is, in radians; 0 faces front when the figure starts. */
+  readonly angle: number;
+  readonly color: PaletteIndex;
+}
+
+/**
+ * A figure for the turntable. `turned` is round, like a fir or a snowman: as it turns, its
+ * highlight sweeps across and its marks come round. `flat` is cut from a sheet, like a star:
+ * it narrows to an edge and widens again, showing its back half the time.
+ */
+export type MusicBoxFigure =
+  | { readonly kind: "turned"; readonly rows: readonly TurnedRow[]; readonly marks: readonly FigureMark[] }
+  | {
+      readonly kind: "flat";
+      /** Rows top to bottom, "#" filled; centred on the turntable. */
+      readonly sprite: readonly string[];
+      readonly front: PaletteIndex;
+      readonly back: PaletteIndex;
+    };
+
 export interface OpeningMusicBoxOptions {
   /** The box's body, drawn in the scene's picture: its columns x0..x1 (exclusive) and top row. */
   readonly body: { readonly x0: number; readonly x1: number; readonly top: number };
-  /** Whether the tune is playing: the box opens for it and closes once it has wound down. */
-  readonly isPlaying: () => boolean;
+  /** The song playing, by index, or undefined while the box is quiet. */
+  readonly playingSong: () => number | undefined;
+  /** The figure for each song, by the same index. */
+  readonly figures: readonly [MusicBoxFigure, ...MusicBoxFigure[]];
   /** Height of the lid lying shut on the box, and standing open behind it. */
   readonly lidHeight: { readonly shut: number; readonly open: number };
   readonly openSeconds: number;
-  /** Turns a second of the fir on its turntable at full speed. */
+  /** Time for a figure to rise out of the box, or to sink back into it. */
+  readonly riseSeconds: number;
+  /** Turns a second of the figure on its turntable at full speed. */
   readonly turnsPerSecond: number;
   /** Seconds for the turning to come up to speed, and to run down after the tune. */
   readonly windSeconds: number;
@@ -27,77 +63,94 @@ export interface OpeningMusicBoxOptions {
     readonly lining: PaletteIndex;
     readonly liningShadow: PaletteIndex;
     readonly turntable: PaletteIndex;
-    readonly fir: PaletteIndex;
-    readonly firLight: PaletteIndex;
-    readonly star: PaletteIndex;
-    readonly baubles: readonly [PaletteIndex, PaletteIndex];
     readonly note: PaletteIndex;
   };
   readonly seed: number;
 }
 
-/** Half-widths of the fir's rows, top to bottom (as tools/scenes/rainy_window_christmas.py drew it). */
-const FIR_ROWS = [0, 1, 1, 2, 2, 3];
-/** Baubles round the fir: the row each hangs on and where round the trunk it is. */
-const BAUBLES = [
-  { row: 2, angle: 0.9, color: 0 },
-  { row: 3, angle: -2.2, color: 1 },
-  { row: 5, angle: 2.4, color: 0 },
-] as const;
 /** The light comes from the front left, as with the room's lamp off and the tree's lights on. */
 const LIGHT_ANGLE = -0.7;
 const NOTE = [".##", ".#.", ".#.", "##.", "##."];
 
 /**
- * A music box whose lid opens while it plays: a little fir rises on its turntable and turns,
- * and notes float up now and then. When the tune ends it winds down and shuts again.
+ * A music box whose lid opens while it plays: a figure rises on its turntable and turns,
+ * and notes float up now and then. A new song brings its own figure: the old one sinks
+ * back in and the new one comes up. When the tune ends it winds down and shuts again.
  */
 export function createOpeningMusicBox(options: OpeningMusicBoxOptions): Effect {
-  const { body, isPlaying, lidHeight, colors, notes } = options;
+  const { body, playingSong, figures, lidHeight, colors, notes } = options;
   const random = new Random(options.seed);
   const centerX = Math.floor((body.x0 + body.x1) / 2);
   /** 0 = shut, 1 = open. */
   let openness = 0;
+  /** The figure on the turntable, by song, and how far it is up: 0 = in the box, 1 = up. */
+  let figureSong = 0;
+  let figureUp = 0;
   /** 0 = still, 1 = turning at full speed. */
   let spin = 0;
   let angle = 0;
   let untilNote = 0;
   const floating: { x: number; age: number; phase: number }[] = [];
 
-  const drawFir = (frame: FrameBuffer, turntableY: number): void => {
+  const approach = (value: number, target: number, change: number): number =>
+    target > value ? Math.min(target, value + change) : Math.max(target, value - change);
+
+  const drawFigure = (frame: FrameBuffer, figure: MusicBoxFigure, turntableY: number): void => {
     const plot = (x: number, y: number, color: PaletteIndex): void => {
-      // The fir rises out of the box: what is still inside it stays hidden.
+      // The figure rises out of the box: what is still inside it stays hidden.
       if (y < body.top) frame.plot(x, y, color);
     };
     for (let x = centerX - 3; x <= centerX + 3; x++) plot(x, turntableY, colors.turntable);
-    FIR_ROWS.forEach((half, row) => {
-      const y = turntableY - FIR_ROWS.length + row;
-      for (let dx = -half; dx <= half; dx++) {
-        // Which way this bit of the cone faces, turned with the fir: the side facing the
-        // light is the lighter green, so the highlight sweeps across as it turns.
-        const facing = Math.asin(dx / (half + 0.5)) + angle;
-        plot(centerX + dx, y, Math.cos(facing - LIGHT_ANGLE) > 0.35 ? colors.firLight : colors.fir);
+    if (figure.kind === "flat") {
+      const width = Math.cos(angle);
+      const middle = Math.floor(figure.sprite[0]!.length / 2);
+      figure.sprite.forEach((row, index) => {
+        const y = turntableY - figure.sprite.length + index;
+        for (let column = 0; column < row.length; column++) {
+          if (row[column] !== "#") continue;
+          plot(centerX + Math.round((column - middle) * width), y, width >= 0 ? figure.front : figure.back);
+        }
+      });
+      return;
+    }
+    const top = turntableY - figure.rows.length;
+    figure.rows.forEach((row, index) => {
+      for (let dx = -row.half; dx <= row.half; dx++) {
+        // Which way this bit of the surface faces, turned with the figure: the side facing
+        // the light is the lighter colour, so the highlight sweeps across as it turns.
+        const facing = Math.asin(dx / (row.half + 0.5)) + angle;
+        plot(centerX + dx, top + index, Math.cos(facing - LIGHT_ANGLE) > 0.35 ? row.light : row.shade);
       }
     });
-    for (const bauble of BAUBLES) {
-      const facing = bauble.angle + angle;
+    for (const mark of figure.marks) {
+      const facing = mark.angle + angle;
       if (Math.cos(facing) < 0.2) continue; // round the back
-      const half = FIR_ROWS[bauble.row]!;
+      const half = figure.rows[mark.row]!.half;
       const dx = Math.max(-half, Math.min(half, Math.round((half + 0.3) * Math.sin(facing))));
-      plot(centerX + dx, turntableY - FIR_ROWS.length + bauble.row, colors.baubles[bauble.color]);
+      plot(centerX + dx, top + mark.row, mark.color);
     }
-    plot(centerX, turntableY - FIR_ROWS.length - 1, colors.star);
   };
+
+  const figureHeight = (figure: MusicBoxFigure): number =>
+    figure.kind === "flat" ? figure.sprite.length : figure.rows.length;
 
   return {
     update(step) {
-      const playing = isPlaying();
-      // Opens before the tune and stays open until the fir has nearly stopped, as the
-      // spring runs down after the last note.
-      const wantOpen = playing || spin > 0.1;
-      openness = Math.max(0, Math.min(1, openness + (wantOpen ? 1 : -1) * (step / options.openSeconds)));
-      const wantSpin = playing && openness >= 1;
-      spin = Math.max(0, Math.min(1, spin + (wantSpin ? 1 : -1) * (step / options.windSeconds)));
+      const playing = playingSong();
+      const wanted = playing ?? figureSong;
+      // A figure only swaps while it is down in the box.
+      if (figureUp <= 0 && wanted !== figureSong && wanted < figures.length) figureSong = wanted;
+      // Stays out until the turning has nearly stopped, as the spring runs down after the
+      // last note; a switch of song sinks it for the swap.
+      const stayOut = playing !== undefined || spin > 0.1;
+      figureUp = approach(
+        figureUp,
+        stayOut && openness >= 0.6 && figureSong === wanted ? 1 : 0,
+        step / options.riseSeconds,
+      );
+      openness = approach(openness, stayOut || figureUp > 0 ? 1 : 0, step / options.openSeconds);
+      const wantSpin = playing !== undefined && figureUp >= 1;
+      spin = approach(spin, wantSpin ? 1 : 0, step / options.windSeconds);
       angle += step * spin * options.turnsPerSecond * Math.PI * 2;
 
       for (const note of floating) note.age += step;
@@ -121,9 +174,10 @@ export function createOpeningMusicBox(options: OpeningMusicBoxOptions): Effect {
           frame.plot(x, y, color);
         }
       }
-      // The fir rides up on its turntable during the second half of the opening.
-      const rise = Math.max(0, openness * 2 - 1);
-      if (rise > 0) drawFir(frame, body.top - 1 + Math.round((1 - rise) * (FIR_ROWS.length + 2)));
+      if (figureUp > 0) {
+        const figure = figures[figureSong] ?? figures[0];
+        drawFigure(frame, figure, body.top - 1 + Math.round((1 - figureUp) * (figureHeight(figure) + 2)));
+      }
 
       const noteTop = body.top - lidHeight.open - NOTE.length;
       for (const note of floating) {

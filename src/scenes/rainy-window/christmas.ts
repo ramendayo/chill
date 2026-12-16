@@ -2,14 +2,15 @@ import { requireRect } from "../../engine/assets";
 import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
 import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
-import { createOpeningMusicBox } from "../../effects/openingMusicBox";
+import { createOpeningMusicBox, type MusicBoxFigure } from "../../effects/openingMusicBox";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
 import { createTownLights } from "../../effects/townLights";
 import { createBell } from "../../sounds/bell";
 import { createMusicBox, createMusicBoxPlayer } from "../../sounds/musicBox";
+import type { MusicBoxSong } from "../../sounds/musicBoxSong";
 import { readChristmasMeta, readRainyWindowMeta } from "./meta";
-import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
+import { MUSIC_BOX_PROGRAM } from "./musicBoxProgram";
 
 /** What only the Christmas look of the room has. */
 export interface ChristmasDecor {
@@ -120,29 +121,31 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     seed: 34,
   });
 
-  // The music box on the desk in front of the window, playing Silent Night now and then. A steel tine is
-  // mostly its fundamental, with a bright overtone at about 6.3× (a clamped bar's second
-  // mode) that gives the "ting" of the pluck and fades quickly.
-  // Its look and its sound follow one player, so the box opens and turns whether or not
-  // sound is on. It plays by itself now and then; a click on it plays it at once.
+  // The music box on the desk in front of the window. Its look and its sound follow one
+  // player, so the box opens and turns whether or not sound is on. It plays the songs in
+  // turn, by itself now and then; a click plays the next one at once, also in place of one
+  // already playing.
   const musicBoxPlayer = createMusicBoxPlayer({
-    tuneBeats: SILENT_NIGHT_BEATS,
-    // An eighth note; about 66 dotted quarters a minute, a slow lullaby.
-    beatSeconds: 0.3,
+    songs: MUSIC_BOX_PROGRAM.map((piece) => piece.song) as [MusicBoxSong, ...MusicBoxSong[]],
     tempoVariation: 0.04,
-    // The lid's opening, so the first note comes as the fir starts to turn.
+    // The lid's opening and the figure rising, so the first note comes as it starts to turn.
     leadInSeconds: 1,
+    // The old figure sinking and the new one rising.
+    switchLeadInSeconds: 0.8,
     firstPlay: { minSeconds: 4, maxSeconds: 8 },
-    // The tune takes about 45 s; long quiet spells between keep it from becoming a loop.
+    // A song takes 25–45 s; long quiet spells between keep it from becoming a loop.
     gap: { minSeconds: 40, maxSeconds: 75 },
     seed: 35,
   });
+  // A steel tine is mostly its fundamental, with a bright overtone at about 6.3× (a clamped
+  // bar's second mode) that gives the "ting" of the pluck and fades quickly.
   const musicBox = createMusicBox({
     // Measured offline at about 0.03 RMS while playing: a little under the rain's whole
     // mix, so the box sits in the background like the rain does in the other look.
     gain: 0.13,
-    tune: SILENT_NIGHT,
     player: musicBoxPlayer,
+    // A dry metal tick, well under the notes.
+    switchClick: { hz: 3200, level: 0.35, ringSeconds: 0.04 },
     partials: [
       { ratio: 1, weight: 1, decayScale: 1 },
       { ratio: 2, weight: 0.05, decayScale: 0.5 },
@@ -155,25 +158,16 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   });
   const musicBoxLook = createOpeningMusicBox({
     body: box,
-    isPlaying: () => musicBoxPlayer.playback !== undefined,
+    playingSong: () => musicBoxPlayer.playback?.songIndex,
+    figures: MUSIC_BOX_PROGRAM.map((piece) => piece.figure) as [MusicBoxFigure, ...MusicBoxFigure[]],
     lidHeight: { shut: 2, open: box.lidOpenHeight },
     openSeconds: 0.5,
+    riseSeconds: 0.3,
     // One slow turn every 2.5 s, like a figure on a real box; it runs down over 1.5 s.
     turnsPerSecond: 0.4,
     windSeconds: 1.5,
     notes: { everySeconds: { min: 1.5, max: 3 }, risePerSecond: 4, lifeSeconds: 3.5 },
-    colors: {
-      wood: 11,
-      woodLight: 12,
-      lining: 7,
-      liningShadow: 10,
-      turntable: 13,
-      fir: 15,
-      firLight: 16,
-      star: 14,
-      baubles: [7, 13],
-      note: 14,
-    },
+    colors: { wood: 11, woodLight: 12, lining: 7, liningShadow: 10, turntable: 13, note: 14 },
     seed: 39,
   });
   // The player keeps time with the scene, so it is stepped along with the box's look.
@@ -196,7 +190,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   }));
   const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
   const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
-  const musicBoxHotspot = { id: "musicBox", area: requireRect(meta, "musicBox"), onClick: () => musicBoxPlayer.play() };
+  const musicBoxHotspot = { id: "musicBox", area: requireRect(meta, "musicBox"), onClick: () => musicBoxPlayer.playNext() };
 
   return {
     // The glow first, so the bulbs stay on top of their own light.

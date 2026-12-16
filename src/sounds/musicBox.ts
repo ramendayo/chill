@@ -1,5 +1,6 @@
 import { Random } from "../engine/random";
 import type { Sound } from "../engine/types";
+import type { MusicBoxSong } from "./musicBoxSong";
 import { LOOKAHEAD_SECONDS } from "./randomEvents";
 import { playStruckTone, type SinePartial } from "./struckTone";
 
@@ -12,23 +13,29 @@ export interface MusicBoxNote {
   readonly level: number;
 }
 
-/** One play-through of the tune. */
+/** One play-through of a song. */
 export interface MusicBoxPlayback {
   /** Different for every play-through, so the sound can tell a new one from the last. */
   readonly id: number;
-  /** Seconds since the first note; negative while the box is still opening before it. */
+  /** Which of the player's songs, by index. */
+  readonly songIndex: number;
+  readonly song: MusicBoxSong;
+  /** Seconds since the first note; negative while the box is still getting ready for it. */
   readonly tuneSeconds: number;
   readonly beatSeconds: number;
+  /** Whether it replaced another song part-way, rather than starting from quiet. */
+  readonly switched: boolean;
 }
 
 export interface MusicBoxPlayerOptions {
-  /** Length of the tune in beats; the silence after the last note counts towards it. */
-  readonly tuneBeats: number;
-  readonly beatSeconds: number;
+  /** Played in turn, by itself and on every click, going back to the first after the last. */
+  readonly songs: readonly [MusicBoxSong, ...MusicBoxSong[]];
   /** Each play-through runs this much slower or faster at random (0.04 = ±4%), as a spring-wound box does. */
   readonly tempoVariation: number;
   /** Seconds from the start of a play-through to its first note, while the box opens. */
   readonly leadInSeconds: number;
+  /** The same when switching songs, while the box changes the figure on its turntable. */
+  readonly switchLeadInSeconds: number;
   /** Wait before the box first plays by itself, so it does not start the moment the scene shows. */
   readonly firstPlay: { readonly minSeconds: number; readonly maxSeconds: number };
   /** Silence between one play-through and the next. */
@@ -41,8 +48,8 @@ export interface MusicBoxPlayer {
   update(stepSeconds: number): void;
   /** The play-through under way, or undefined while the box is quiet. */
   readonly playback: MusicBoxPlayback | undefined;
-  /** Starts playing now, if it is not already. */
-  play(): void;
+  /** Plays the next song now: from quiet, or in place of the one playing. */
+  playNext(): void;
 }
 
 /**
@@ -50,42 +57,54 @@ export interface MusicBoxPlayer {
  * the box opens and turns even with sound off, and sound switched on mid-tune joins in.
  */
 export function createMusicBoxPlayer(options: MusicBoxPlayerOptions): MusicBoxPlayer {
-  const { tuneBeats, gap, leadInSeconds } = options;
+  const { songs, gap } = options;
   const random = new Random(options.seed);
   let untilNextPlay = random.float(options.firstPlay.minSeconds, options.firstPlay.maxSeconds);
-  let playback: { id: number; tuneSeconds: number; beatSeconds: number } | undefined;
+  let playback: (MusicBoxPlayback & { tuneSeconds: number }) | undefined;
   let lastId = 0;
+  /** The song the next play-through starts; the first play is the first song. */
+  let nextSongIndex = 0;
 
-  const play = (): void => {
-    if (playback) return;
+  const playNext = (): void => {
+    const switched = playback !== undefined;
+    const song = songs[nextSongIndex]!;
     const tempo = random.float(1 - options.tempoVariation, 1 + options.tempoVariation);
-    playback = { id: ++lastId, tuneSeconds: -leadInSeconds, beatSeconds: options.beatSeconds * tempo };
+    playback = {
+      id: ++lastId,
+      songIndex: nextSongIndex,
+      song,
+      tuneSeconds: -(switched ? options.switchLeadInSeconds : options.leadInSeconds),
+      beatSeconds: song.beatSeconds * tempo,
+      switched,
+    };
+    nextSongIndex = (nextSongIndex + 1) % songs.length;
   };
 
   return {
     update(step) {
       if (playback) {
         playback.tuneSeconds += step;
-        if (playback.tuneSeconds < tuneBeats * playback.beatSeconds) return;
+        if (playback.tuneSeconds < playback.song.beats * playback.beatSeconds) return;
         playback = undefined;
         untilNextPlay = random.float(gap.minSeconds, gap.maxSeconds);
         return;
       }
       untilNextPlay -= step;
-      if (untilNextPlay <= 0) play();
+      if (untilNextPlay <= 0) playNext();
     },
     get playback() {
       return playback;
     },
-    play,
+    playNext,
   };
 }
 
 export interface MusicBoxOptions {
   readonly gain: number;
-  readonly tune: readonly MusicBoxNote[];
-  /** Decides when the tune plays and how fast. */
+  /** Decides which song plays, when and how fast. */
   readonly player: Pick<MusicBoxPlayer, "playback">;
+  /** The small "カチッ" of the cylinder changing when the song is switched part-way. */
+  readonly switchClick: { readonly hz: number; readonly level: number; readonly ringSeconds: number };
   readonly partials: readonly [SinePartial, ...SinePartial[]];
   /**
    * How long A5 (880 Hz) rings before dying away. Shorter, lighter tines ring for less
@@ -103,9 +122,7 @@ export interface MusicBoxOptions {
  * sines with a sharp pluck and a long fade, like a steel tine.
  */
 export function createMusicBox(options: MusicBoxOptions): Sound {
-  const { player, partials, ringSecondsAtA5 } = options;
-  // In start order, so scheduling can walk them with one index.
-  const notes = [...options.tune].sort((a, b) => a.startBeat - b.startBeat);
+  const { player, partials, ringSecondsAtA5, switchClick } = options;
   let graph: { context: BaseAudioContext; bus: GainNode } | undefined;
   /** The play-through being scheduled, and its first note's time in audio time. */
   let scheduling: { id: number; firstNoteAt: number } | undefined;
@@ -138,7 +155,19 @@ export function createMusicBox(options: MusicBoxOptions): Sound {
         // sound was off is joined where it has got to.
         scheduling = { id: playback.id, firstNoteAt: audioTime - playback.tuneSeconds };
         nextNoteIndex = 0;
+        // Only for a switch heard as it happens, not one joined later on.
+        if (playback.switched && audioTime - scheduling.firstNoteAt < 0) {
+          playStruckTone(graph.context, graph.bus, {
+            hz: switchClick.hz,
+            level: switchClick.level,
+            at: audioTime + 0.01,
+            ringSeconds: switchClick.ringSeconds,
+            partials: [{ ratio: 1, weight: 1, decayScale: 1 }, { ratio: 2.7, weight: 0.6, decayScale: 0.5 }],
+          });
+        }
       }
+      // A song's notes are in start order (arrangeForMusicBox), so one index walks them.
+      const notes = playback.song.tune;
       while (nextNoteIndex < notes.length) {
         const note = notes[nextNoteIndex]!;
         const at = scheduling.firstNoteAt + note.startBeat * playback.beatSeconds;
