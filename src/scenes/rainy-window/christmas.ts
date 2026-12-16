@@ -1,11 +1,12 @@
 import { requireRect } from "../../engine/assets";
 import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
+import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
 import { createBell } from "../../sounds/bell";
 import { createMusicBox } from "../../sounds/musicBox";
-import { readChristmasMeta } from "./meta";
+import { readChristmasMeta, readRainyWindowMeta } from "./meta";
 import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
 
 /** What only the Christmas look of the room has. */
@@ -14,6 +15,8 @@ export interface ChristmasDecor {
   readonly effects: readonly Effect[];
   readonly hotspots: readonly Hotspot[];
   readonly sounds: readonly Sound[];
+  /** Told when the lamp is switched: with it off, the lights' glow takes over the room. */
+  setLampOn(on: boolean): void;
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
@@ -29,6 +32,32 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     // Slow, so the room stays calm: each bulb dips once every few seconds.
     twinklesPerSecond: { min: 0.15, max: 0.4 },
     seed: 32,
+  });
+
+  // With the lamp off, each lit bulb casts a small warm pool on the wall, floor and branches
+  // around it, so the room's light comes from the lights and blinks with them.
+  const glow = createBulbGlow({
+    litBulbs: () => lights.litBulbs(),
+    radius: 12,
+    strength: 0.8,
+    // Warm rather than one step up the blue-greys, which would read as a cold lamp: the
+    // wall's dark blues turn to the dark brown, wood one step lighter, branches to the
+    // highlight green, and the window frame and rug one grey lighter.
+    lighten: new Map([
+      [0, 10],
+      [1, 10],
+      [2, 10],
+      [10, 11],
+      [11, 12],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [15, 16],
+    ]),
+    // The sky and town outside share the wall's colours but are far beyond the room's light.
+    exclude: readRainyWindowMeta(meta).panes,
+    // As long as the lamp's own fade, so one light hands over to the other.
+    fadeSeconds: 0.5,
   });
 
   // The snow globe on the desk. Its water is thick, so a shake swirls the flakes for a
@@ -114,8 +143,10 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
 
   return {
-    effects: [lights, globe, candle],
+    // The glow first, so the bulbs stay on top of their own light.
+    effects: [glow, lights, globe, candle],
     hotspots: [...lightHotspots, globeHotspot, candleHotspot],
     sounds: [musicBox, bell],
+    setLampOn: (on) => glow.setRoomDark(!on),
   };
 }

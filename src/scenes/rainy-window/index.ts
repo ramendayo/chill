@@ -208,6 +208,7 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
               const lamp = controls.toggle("lamp");
               lamp.set(!lamp.isOn);
               pullChain.setLit(lamp.isOn);
+              christmas?.setLampOn(lamp.isOn);
               pullChain.pull();
               lampSwitch.play(lamp.isOn);
             },

@@ -34,6 +34,8 @@ export interface StringLightsOptions {
 export interface StringLights extends Effect {
   /** Switches to the next blink pattern, wrapping around to the first. */
   nextPattern(): void;
+  /** The bulbs lit right now, for light they cast on the room. */
+  litBulbs(): readonly Bulb[];
 }
 
 /** Fairy lights drawn on top of the picture: one pixel per bulb, lit or dimmed. */
@@ -86,6 +88,9 @@ export function createStringLights(options: StringLightsOptions): StringLights {
     nextPattern() {
       patternIndex = (patternIndex + 1) % patterns.length;
       patternSeconds = 0;
+    },
+    litBulbs() {
+      return bulbs.filter(isLit);
     },
   };
 }

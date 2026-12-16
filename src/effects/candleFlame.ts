@@ -1,6 +1,7 @@
 import { ditherOn } from "../engine/dither";
 import { Random } from "../engine/random";
 import type { Effect, PaletteIndex, Point } from "../engine/types";
+import { type LightenMap, lightPixel } from "./lightPool";
 
 export interface CandleFlameOptions {
   /** Bottom pixel of the flame, just above the wick. */
@@ -17,7 +18,7 @@ export interface CandleFlameOptions {
    * A faint glow on what is right around the flame: each colour in the map is swapped for
    * a lighter one on a dithered share of pixels, more of them nearer the flame.
    */
-  readonly glow: { readonly radius: number; readonly strength: number; readonly lighten: ReadonlyMap<PaletteIndex, PaletteIndex> };
+  readonly glow: { readonly radius: number; readonly strength: number; readonly lighten: LightenMap };
   /** Seconds between changes in the flame's height and lean, picked between these. */
   readonly flickerSeconds: { readonly min: number; readonly max: number };
   /** How long the smoke rises after the flame is blown out. */
@@ -70,10 +71,7 @@ export function createCandleFlame(options: CandleFlameOptions): CandleFlame {
         for (let y = base.y - glow.radius; y <= base.y + glow.radius; y++) {
           for (let x = base.x - glow.radius; x <= base.x + glow.radius; x++) {
             const closeness = 1 - Math.hypot(x - base.x, (y - base.y) * 0.8) / glow.radius;
-            if (closeness <= 0 || !ditherOn(x, y, closeness * glow.strength * glowLevel)) continue;
-            const behind = frame.indexAt(x, y);
-            const lighter = behind === undefined ? undefined : glow.lighten.get(behind);
-            if (lighter !== undefined) frame.plot(x, y, lighter);
+            lightPixel(frame, x, y, closeness * glow.strength * glowLevel, glow.lighten);
           }
         }
         for (let k = 0; k < height; k++) {
