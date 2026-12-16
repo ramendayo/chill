@@ -14,7 +14,8 @@ import random
 from pixelart import ASSETS_DIR, dither, rect, rect_json, to_image, write_preview
 from scenes import rainy_window as room
 from scenes.rainy_window import (
-    CAL_X0, CAL_Y0, CAL_X1, GX0, GX1, GY0, GY1, MUG_X, DESK_Y, SHELF_X1, SHELF_Y, WX0, WX1, WY0,
+    CAL_X0, CAL_Y0, CAL_X1, GX0, GX1, GY0, GY1, MUG_X, DESK_Y, SHELF_X0, SHELF_X1, SHELF_Y, WX0, WX1,
+    WY0,
     calendar_day, glass_panes,
 )
 
@@ -63,6 +64,13 @@ GLOBE_CY = DESK_Y - GLOBE_BASE_H - GLOBE_R  # dome centre
 GLOBE_GROUND_Y = GLOBE_CY + 6             # top of the snow inside, where the flakes settle
 GARLAND_SWAGS = 3
 
+WREATH_X, WREATH_Y = 66, 44     # on the wall between the calendar and the window
+WREATH_R_OUT, WREATH_R_IN = 9, 5
+CANDLE_X = 222                  # on the desk between the mug and the books
+CANDLE_TOP_Y = DESK_Y - 14      # top of the wax; the web version draws the flame above it
+# paper snowflakes stuck on the upper panes (centres), clear of the garland and the mullion
+SNOWFLAKE_STICKERS = [(106, 47), (180, 43), (209, 52)]
+
 
 class Christmas(room.Look):
     # Night: a deep sky that only the town lightens a little near the horizon, buildings
@@ -85,6 +93,10 @@ class Christmas(room.Look):
         draw_calendar_marks(px)
         draw_cocoa(px)
         draw_snow_globe(px)
+        draw_wreath(px)
+        draw_candle(px)
+        draw_snowflake_stickers(px)
+        draw_cards(px)
 
     def window_light_color(self, color):
         # The town's cool white windows would turn red with the merged slot
@@ -94,6 +106,7 @@ class Christmas(room.Look):
         return {
             "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
             "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
+            "candle": rect_json(CANDLE_X - 5, CANDLE_TOP_Y - 7, CANDLE_X + 6, DESK_Y + 1),
             "snowGlobe": rect_json(GLOBE_X - GLOBE_R - 1, GLOBE_CY - GLOBE_R - 1,
                                    GLOBE_X + GLOBE_R + 1, DESK_Y + 1),
         }
@@ -103,6 +116,8 @@ class Christmas(room.Look):
         return {
             "bulbs": [{"x": x, "y": y, "color": c} for x, y, c in self.bulbs],
             "bulbDimColors": [{"lit": lit, "dim": dim} for lit, dim in BULB_DIM.items()],
+            # the flame sits on the wick, just above the top of the wax
+            "candleFlame": {"x": CANDLE_X, "y": CANDLE_TOP_Y - 2},
             # the flakes inside are drawn by the web version within this circle, above the ground
             # (one pixel inside the rim, so flakes never sit on the glass itself)
             "snowGlobe": {"x": GLOBE_X, "y": GLOBE_CY, "radius": GLOBE_R - 2,
@@ -304,6 +319,86 @@ def draw_snow_globe(px):
     # glint on the glass, curving along the top left
     for dx, dy in ((-8, -4), (-8, -5), (-7, -6), (-6, -7), (-5, -8)):
         px[GLOBE_CY + dy][GLOBE_X + dx] = 9
+
+
+def draw_wreath(px):
+    """A fir wreath with red berries and a red bow, hung from a nail on a ribbon."""
+    for y in range(WREATH_Y - 15, WREATH_Y - WREATH_R_OUT + 1):   # ribbon up to the nail
+        px[y][WREATH_X] = RED
+    px[WREATH_Y - 16][WREATH_X] = 6
+    for y in range(WREATH_Y - WREATH_R_OUT - 1, WREATH_Y + WREATH_R_OUT + 2):
+        for x in range(WREATH_X - WREATH_R_OUT - 1, WREATH_X + WREATH_R_OUT + 2):
+            d = math.hypot(x - WREATH_X, y - WREATH_Y)
+            # ragged edges: needles poking out on the dither pattern
+            ragged = 0.8 if dither(x, y, 0.5) else 0
+            if WREATH_R_IN - ragged <= d <= WREATH_R_OUT + ragged:
+                upper_left = (x - WREATH_X) + (y - WREATH_Y) < 0
+                px[y][x] = 16 if upper_left and dither(x + 1, y, 0.45) else 15
+    # berries in clusters of three round the ring
+    for angle in (200, 320, 80):
+        bx = WREATH_X + round(7 * math.cos(math.radians(angle)))
+        by = WREATH_Y + round(7 * math.sin(math.radians(angle)))
+        for dx, dy in ((0, 0), (1, 0), (0, 1)):
+            px[by + dy][bx + dx] = RED
+        px[by][bx] = 9
+    # bow at the bottom: two loops and two tails
+    bx, by = WREATH_X, WREATH_Y + WREATH_R_OUT - 1
+    rect(px, bx - 4, by - 1, bx - 1, by + 2, RED)
+    rect(px, bx + 2, by - 1, bx + 5, by + 2, RED)
+    rect(px, bx - 1, by, bx + 2, by + 2, 10)                # knot
+    px[by - 1][bx - 3] = px[by - 1][bx + 3] = 9             # shine on the loops
+    for i in range(1, 5):
+        px[by + 1 + i][bx - 1 - i // 2] = RED
+        px[by + 1 + i][bx + 1 + i // 2] = RED
+
+
+def draw_candle(px):
+    """A red candle in a brass holder; its flame is the web version's."""
+    rect(px, CANDLE_X - 4, DESK_Y - 3, CANDLE_X + 5, DESK_Y, 13)   # holder
+    rect(px, CANDLE_X + 2, DESK_Y - 3, CANDLE_X + 5, DESK_Y, 12)
+    rect(px, CANDLE_X - 5, DESK_Y, CANDLE_X + 6, DESK_Y + 1, 10)    # contact shadow
+    rect(px, CANDLE_X - 2, CANDLE_TOP_Y, CANDLE_X + 3, DESK_Y - 3, RED)
+    rect(px, CANDLE_X + 1, CANDLE_TOP_Y, CANDLE_X + 3, DESK_Y - 3, 10)
+    for dy in range(3):                                                      # a wax drip
+        px[CANDLE_TOP_Y + dy][CANDLE_X - 2] = 9
+    px[CANDLE_TOP_Y - 1][CANDLE_X] = 0                                       # wick
+
+
+SNOWFLAKE = [
+    "...#...",
+    ".#.#.#.",
+    "..###..",
+    "#######",
+    "..###..",
+    ".#.#.#.",
+    "...#...",
+]
+
+
+def draw_snowflake_stickers(px):
+    for cx, cy in SNOWFLAKE_STICKERS:
+        for dy, row in enumerate(SNOWFLAKE):
+            for dx, cell in enumerate(row):
+                if cell == "#":
+                    px[cy - 3 + dy][cx - 3 + dx] = 8 if (dx, dy) == (3, 3) else 9
+
+
+def draw_cards(px):
+    """Two Christmas cards standing on the shelf between the books and the jar."""
+    x0 = SHELF_X0 + 31
+    rect(px, x0, SHELF_Y - 7, x0 + 6, SHELF_Y, RED)          # red card with a little tree
+    rect(px, x0 + 5, SHELF_Y - 7, x0 + 6, SHELF_Y, 10)
+    for i, y in enumerate(range(SHELF_Y - 6, SHELF_Y - 2)):
+        for x in range(x0 + 2 - i // 2, x0 + 3 + i // 2 + (i % 2)):
+            px[y][x] = 16
+    px[SHELF_Y - 2][x0 + 2] = 9
+    x1 = x0 + 7
+    rect(px, x1, SHELF_Y - 8, x1 + 7, SHELF_Y, 9)            # white card with a gold star
+    rect(px, x1 + 6, SHELF_Y - 8, x1 + 7, SHELF_Y, 8)
+    sx, sy = x1 + 3, SHELF_Y - 5
+    for dx, dy in ((0, -1), (-1, 0), (0, 0), (1, 0), (-1, 1), (1, 1)):
+        px[sy + dy][sx + dx] = 13
+    rect(px, x1, SHELF_Y - 1, x1 + 6, SHELF_Y, RED)          # ribbon along the bottom
 
 
 def export(out_dir):

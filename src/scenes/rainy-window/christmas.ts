@@ -1,5 +1,6 @@
 import { requireRect } from "../../engine/assets";
 import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
+import { createCandleFlame } from "../../effects/candleFlame";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
 import { createBell } from "../../sounds/bell";
@@ -9,14 +10,14 @@ import { SILENT_NIGHT, SILENT_NIGHT_BEATS } from "./silentNight";
 
 /** What only the Christmas look of the room has. */
 export interface ChristmasDecor {
-  /** Drawn over room.png: the bulbs and the globe's flakes sit on things it shows. */
+  /** Drawn over room.png: the bulbs, the globe's flakes and the candle flame sit on things it shows. */
   readonly effects: readonly Effect[];
   readonly hotspots: readonly Hotspot[];
   readonly sounds: readonly Sound[];
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
-  const { bulbs, bulbDimColors, snowGlobe } = readChristmasMeta(meta);
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame } = readChristmasMeta(meta);
 
   // The garland's and the tree's bulbs, as one string (their order in scene.json).
   const lights = createStringLights({
@@ -42,6 +43,18 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     dragPerSecond: 0.15,
     colors: [9, 9, 8],
     seed: 36,
+  });
+
+  // The candle on the desk: a small flame flickering at an uneven pace, faintly lighting
+  // the wall and desk right around it. A click blows it out, another lights it again.
+  const candle = createCandleFlame({
+    base: candleFlame,
+    colors: { core: 14, tip: 13, smoke: [6, 4] },
+    // One step up the wall's blue-greys and the desk's wood; nothing else brightens.
+    glow: { radius: 7, strength: 0.7, lighten: new Map([[1, 2], [2, 3], [3, 4], [10, 11], [11, 12]]) },
+    flickerSeconds: { min: 0.06, max: 0.3 },
+    smokeSeconds: 2.5,
+    seed: 37,
   });
 
   // A small bell for the lights changing pattern: two quick strikes, "チリン". The partials
@@ -98,6 +111,11 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     },
   }));
   const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
+  const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
 
-  return { effects: [lights, globe], hotspots: [...lightHotspots, globeHotspot], sounds: [musicBox, bell] };
+  return {
+    effects: [lights, globe, candle],
+    hotspots: [...lightHotspots, globeHotspot, candleHotspot],
+    sounds: [musicBox, bell],
+  };
 }
