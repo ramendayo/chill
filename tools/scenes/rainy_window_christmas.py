@@ -170,8 +170,8 @@ def draw_frost(px):
         corners = [(x0, y0, 4), (x1 - 1, y0, 4), (x0, y1 - 1, 12), (x1 - 1, y1 - 1, 12)]
         for y in range(y0, y1):
             for x in range(x0, x1):
-                if mug_x0 <= x < mug_x1 and y >= mug_y0:
-                    continue  # the mug stands in front of the glass
+                if mug_x0 <= x < mug_x1 and y >= mug_y0 or room.curtain_covers(x, y):
+                    continue  # the mug and the curtains are in front of the glass
                 for cx, cy, radius in corners:
                     d = math.hypot(x - cx, (y - cy) * 1.3)
                     if d >= radius:

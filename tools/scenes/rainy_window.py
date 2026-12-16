@@ -59,6 +59,15 @@ MUG_X = 202
 CAL_X0, CAL_Y0, CAL_X1, CAL_Y1 = 16, 30, 48, 70  # calendar paper
 SHELF_X0, SHELF_X1, SHELF_Y = 246, 310, 44       # wall shelf above the lamp (top of the board)
 CAL_FIRST_COLUMN = 2    # December 2026 starts on a Tuesday (Sunday is column 0)
+# Curtains at both sides of the window, drawn for the left one and mirrored for the right.
+# They hang from a rod above the frame, are tied back partway down and reach the desk.
+CURTAIN_ROD_Y = WY0 - 5
+CURTAIN_TOP_Y = CURTAIN_ROD_Y + 2
+CURTAIN_TIE_Y = 80
+CURTAIN_OUTER_X = WX0 - 8   # clear of the wreath on the Christmas wall
+# inner edge (exclusive) at the top, at the tie and at the bottom: over the glass's edge
+CURTAIN_INNER_TOP, CURTAIN_INNER_TIE, CURTAIN_INNER_BOTTOM = GX0 + 8, WX0 + 3, GX0 + 3
+CURTAIN_PLEATS = 4
 
 
 class Look:
@@ -169,6 +178,53 @@ def build_outside(rng, look=PLAIN):
     return sky, lit
 
 
+def mirror_x(x):
+    """The column on the other side of the window, for the right-hand curtain."""
+    return WX0 + WX1 - 1 - x
+
+
+def curtain_inner_x(y):
+    """Inner edge (exclusive) of the left curtain on row y: gathered in towards the tie,
+    falling loose below it."""
+    if y <= CURTAIN_TIE_Y:
+        t = ((y - CURTAIN_TOP_Y) / (CURTAIN_TIE_Y - CURTAIN_TOP_Y)) ** 1.5
+        return round(CURTAIN_INNER_TOP + (CURTAIN_INNER_TIE - CURTAIN_INNER_TOP) * t)
+    t = ((y - CURTAIN_TIE_Y) / (DESK_Y - 1 - CURTAIN_TIE_Y)) ** 0.6
+    return round(CURTAIN_INNER_TIE + (CURTAIN_INNER_BOTTOM - CURTAIN_INNER_TIE) * t)
+
+
+def curtain_covers(x, y):
+    """Whether either curtain hides (x, y), so things drawn on the glass can skip it."""
+    if not CURTAIN_TOP_Y <= y < DESK_Y:
+        return False
+    left_x = x if x < (WX0 + WX1) // 2 else mirror_x(x)
+    return CURTAIN_OUTER_X <= left_x < curtain_inner_x(y)
+
+
+def draw_curtains(px):
+    """A rod with two curtains in the leaves' greens (sage in the rain, fir green at
+    Christmas), pleated into folds that gather at a gold tieback."""
+    rect(px, CURTAIN_OUTER_X - 3, CURTAIN_ROD_Y, mirror_x(CURTAIN_OUTER_X - 3) + 1, CURTAIN_ROD_Y + 2, 11)
+    rect(px, CURTAIN_OUTER_X - 3, CURTAIN_ROD_Y, mirror_x(CURTAIN_OUTER_X - 3) + 1, CURTAIN_ROD_Y + 1, 12)
+    for end in (CURTAIN_OUTER_X - 5, mirror_x(CURTAIN_OUTER_X - 5) - 2):       # finials
+        rect(px, end, CURTAIN_ROD_Y - 1, end + 3, CURTAIN_ROD_Y + 3, 13)
+    for y in range(CURTAIN_TOP_Y, DESK_Y):
+        inner = curtain_inner_x(y)
+        width = inner - CURTAIN_OUTER_X
+        # fold lines spread evenly across the width, so they converge at the tie
+        folds = {CURTAIN_OUTER_X + round(width * k / (CURTAIN_PLEATS + 1)) for k in range(1, CURTAIN_PLEATS + 1)}
+        for x in range(CURTAIN_OUTER_X, inner):
+            edge = x == inner - 1 or y == DESK_Y - 1
+            color = 15 if edge or x in folds else 16
+            px[y][x] = color
+            px[y][mirror_x(x)] = color
+    for y in range(CURTAIN_TIE_Y - 1, CURTAIN_TIE_Y + 2):                     # tiebacks
+        for x in range(CURTAIN_OUTER_X - 1, curtain_inner_x(y) + 1):
+            color = 13 if y < CURTAIN_TIE_Y + 1 else 12
+            px[y][x] = color
+            px[y][mirror_x(x)] = color
+
+
 def draw_room(px, lamp_on):
     """Everything in front of the outside view: room shell, window frame, furniture."""
     draw_ceiling_and_floor(px)
@@ -190,6 +246,7 @@ def draw_room(px, lamp_on):
     rect(px, GX0, MY + 1, GX1, MY + 2, 3)
     rect(px, WX0 - 2, WY1 - 2, WX1 + 2, WY1, 5)  # sill lip
     rect(px, WX0 - 2, WY1, WX1 + 2, WY1 + 1, 1)
+    draw_curtains(px)
 
     draw_desk(px, lamp_on)
 
