@@ -3,20 +3,23 @@ import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
 import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
 import { createOpeningMusicBox, type MusicBoxFigure } from "../../effects/openingMusicBox";
+import { createSleighFlight } from "../../effects/sleighFlight";
 import { createSnowGlobe } from "../../effects/snowGlobe";
 import { createStringLights } from "../../effects/stringLights";
 import { createTownLights } from "../../effects/townLights";
 import { createBell } from "../../sounds/bell";
 import { createMusicBox, createMusicBoxPlayer } from "../../sounds/musicBox";
 import type { MusicBoxSong } from "../../sounds/musicBoxSong";
+import { createSleighBells } from "../../sounds/sleighBells";
 import { readChristmasMeta, readRainyWindowMeta } from "./meta";
 import { MUSIC_BOX_PROGRAM } from "./musicBoxProgram";
+import { SLEIGH_TEAM } from "./sleigh";
 
 /** What only the Christmas look of the room has. */
 export interface ChristmasDecor {
   /** Drawn over room.png: the bulbs, the globe's flakes and the candle flame sit on things it shows. */
   readonly effects: readonly Effect[];
-  /** Drawn over outside.png, behind the falling snow: the illuminations on the buildings. */
+  /** Drawn over outside.png, behind the falling snow: the buildings' illuminations and the sleigh. */
   readonly outsideEffects: readonly Effect[];
   readonly hotspots: readonly Hotspot[];
   readonly sounds: readonly Sound[];
@@ -75,6 +78,50 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     twinklesPerSecond: { min: 0.08, max: 0.25 },
     relight: { gapSeconds: { min: 12, max: 25 }, darkSeconds: 1.2, bulbsPerSecond: 12 },
     seed: 38,
+  });
+
+  // Now and then Santa's sleigh crosses the sky above the town, from one side of the
+  // window to the other in about ten seconds, leaving golden sparkles that drift down.
+  // The first comes soon after the room appears so it gets seen; after that it is rare.
+  const highestRoof = Math.min(...townLights.flat().map((bulb) => bulb.y));
+  const sleigh = createSleighFlight({
+    team: SLEIGH_TEAM,
+    span: { x0: room.glass.x, x1: room.glass.x + room.glass.w },
+    // Even after its climb, below the garland swagging along the top of the window (down
+    // to about 10 px into the glass); and, 9 px tall, well clear of the roofs and their
+    // illuminations.
+    entryTop: { min: room.glass.y + 16, max: highestRoof - 34 },
+    climb: 4,
+    speed: { min: 14, max: 18 },
+    gallopFramesPerSecond: 6,
+    rockSeconds: 1.6,
+    firstFlightSeconds: { min: 15, max: 30 },
+    gapSeconds: { min: 60, mean: 150 },
+    sparkles: { everySeconds: 0.12, lifeSeconds: 1.6, fallPerSecond: 2, colors: [14, 13, 6] },
+    seed: 40,
+  });
+  // Its harness bells: a high, quick jingle from far off through the glass, quieter than
+  // the room's own bell and following the sleigh across from one side to the other.
+  const sleighBells = createSleighBells({
+    // Peaks near 0.09 mid-crossing (measured offline): under half the room's bell, so it
+    // sounds far off but still carries over the music box.
+    gain: 0.15,
+    position: () => sleigh.position,
+    panSpan: { x0: room.glass.x, x1: room.glass.x + room.glass.w },
+    panDepth: 0.7,
+    hz: { low: 3000, high: 4800 },
+    partials: [
+      { ratio: 1, weight: 1, decayScale: 1 },
+      { ratio: 2.32, weight: 0.4, decayScale: 0.5 },
+      { ratio: 4.25, weight: 0.2, decayScale: 0.3 },
+    ],
+    ringSeconds: 0.25,
+    shakesPerSecond: 9,
+    bellsPerShake: { min: 2, max: 4 },
+    shakeSpreadSeconds: 0.03,
+    muffleHz: 4000,
+    followSeconds: 0.15,
+    seed: 41,
   });
 
   // The snow globe on the desk. Its water is thick, so a shake swirls the flakes for a
@@ -207,9 +254,9 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   return {
     // The glow first, so the bulbs stay on top of their own light.
     effects: [glow, lights, globe, candle, musicBoxEffect],
-    outsideEffects: [town],
+    outsideEffects: [town, sleigh],
     hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot, musicBoxKeyHotspot],
-    sounds: [musicBox, bell],
+    sounds: [musicBox, bell, sleighBells],
     setLampOn: (on) => glow.setRoomDark(!on),
   };
 }

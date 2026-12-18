@@ -43,7 +43,7 @@ export function createShootingStars(options: ShootingStarsOptions): Effect {
   let current: ShootingStar | undefined;
 
   const drawGap = (): number =>
-    options.gapSeconds.min + -Math.log(1 - random.next()) * (options.gapSeconds.mean - options.gapSeconds.min);
+    options.gapSeconds.min + random.exponential(options.gapSeconds.mean - options.gapSeconds.min);
   let secondsUntilNext = drawGap();
 
   const launch = (): ShootingStar => {

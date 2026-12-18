@@ -30,6 +30,14 @@ export class Random {
     return min + Math.floor(this.next() * (max - min + 1));
   }
 
+  /**
+   * Exponentially distributed, averaging `mean`: the gaps between events that come
+   * unannounced (a Poisson process), mostly short with now and then a long one.
+   */
+  exponential(mean: number): number {
+    return -Math.log(1 - this.next()) * mean;
+  }
+
   pick<T>(items: readonly [T, ...T[]]): T {
     return items[Math.floor(this.next() * items.length)] ?? items[0];
   }
