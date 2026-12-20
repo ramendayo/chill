@@ -2,6 +2,7 @@ import { requireRect } from "../../engine/assets";
 import type { Effect, Hotspot, SceneMeta, Sound } from "../../engine/types";
 import { createBulbGlow } from "../../effects/bulbGlow";
 import { createCandleFlame } from "../../effects/candleFlame";
+import { createCocoaMarshmallows } from "../../effects/cocoaMarshmallows";
 import { createOpeningMusicBox, type MusicBoxFigure } from "../../effects/openingMusicBox";
 import { createSleighFlight } from "../../effects/sleighFlight";
 import { createSnowGlobe } from "../../effects/snowGlobe";
@@ -28,7 +29,8 @@ export interface ChristmasDecor {
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox: box } = readChristmasMeta(meta);
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox: box, cocoaMarshmallows } =
+    readChristmasMeta(meta);
   const room = readRainyWindowMeta(meta);
 
   // The garland's and the tree's bulbs, as one string (their order in scene.json).
@@ -150,6 +152,14 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     seed: 37,
   });
 
+  // Two plump marshmallows peeking over the mug's rim beside the candy cane, gently bobbing.
+  const marshmallows = createCocoaMarshmallows({
+    ...cocoaMarshmallows,
+    colors: { top: 9, shade: 8 },
+    ambient: { periodSeconds: { min: 3.2, max: 4.6 } },
+    seed: 42,
+  });
+
   // A small bell for the lights changing pattern: two quick strikes, "チリン". The partials
   // are those of a small round bell; the higher ones die away first.
   const bell = createBell({
@@ -253,7 +263,7 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
 
   return {
     // The glow first, so the bulbs stay on top of their own light.
-    effects: [glow, lights, globe, candle, musicBoxEffect],
+    effects: [glow, lights, globe, candle, marshmallows, musicBoxEffect],
     outsideEffects: [town, sleigh],
     hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot, musicBoxKeyHotspot],
     sounds: [musicBox, bell, sleighBells],

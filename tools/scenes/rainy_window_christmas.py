@@ -68,6 +68,12 @@ WREATH_X, WREATH_Y = 66, 44     # on the wall between the calendar and the windo
 WREATH_R_OUT, WREATH_R_IN = 9, 5
 CANDLE_X = 222                  # on the desk between the mug and the books
 CANDLE_TOP_Y = DESK_Y - 14      # top of the wax; the web version draws the flame above it
+COCOA_SURFACE_Y = DESK_Y - 13   # top row of the cocoa inside the mug
+# Two marshmallows floating to the right of the candy cane, drawn by the web version
+COCOA_MARSHMALLOWS = [
+    {"x": MUG_X - 2, "w": 3, "h": 2},
+    {"x": MUG_X + 2, "w": 2, "h": 2},
+]
 # paper snowflakes stuck on the upper panes (centres), clear of the garland and the mullion
 SNOWFLAKE_STICKERS = [(106, 47), (180, 43), (209, 52)]
 MUSIC_BOX_X = 106               # centre; on the desk between the left curtain and the snow globe
@@ -169,6 +175,8 @@ class Christmas(room.Look):
             # (one pixel inside the rim, so flakes never sit on the glass itself)
             "snowGlobe": {"x": GLOBE_X, "y": GLOBE_CY, "radius": GLOBE_R - 2,
                           "groundY": GLOBE_GROUND_Y},
+            # the marshmallows floating in the cocoa, drawn (and bobbed) by the web version
+            "cocoaMarshmallows": {"surfaceY": COCOA_SURFACE_Y, "items": COCOA_MARSHMALLOWS},
         }
 
 
@@ -330,8 +338,6 @@ def draw_cocoa(px):
     ]
     for cx, cy, cc in cane:
         px[cy][cx] = cc
-    px[DESK_Y - 13][MUG_X - 2] = 9
-    px[DESK_Y - 13][MUG_X + 2] = 9
     rect(px, MUG_X - 7, DESK_Y - 8, MUG_X + 3, DESK_Y - 6, RED)
     rect(px, MUG_X + 3, DESK_Y - 8, MUG_X + 7, DESK_Y - 6, 10)
 
@@ -507,6 +513,12 @@ def preview(out_dir):
     rect(base, MUSIC_BOX_X - MUSIC_BOX_W // 2, box_top - 2, MUSIC_BOX_X + MUSIC_BOX_W // 2, box_top - 1, 12)
     # and the key's wings at rest, flat to the front (five tall, as the web version draws them)
     rect(base, MUSIC_BOX_X + MUSIC_BOX_W // 2 + 1, box_top + 1, MUSIC_BOX_X + MUSIC_BOX_W // 2 + 2, box_top + 6, 13)
+    # and the marshmallows at rest, peeking above the mug rim
+    for m in COCOA_MARSHMALLOWS:
+        top = COCOA_SURFACE_Y - m["h"]
+        rect(base, m["x"], top, m["x"] + m["w"], top + 1, 9)
+        if m["h"] > 1:
+            rect(base, m["x"], top + 1, m["x"] + m["w"], COCOA_SURFACE_Y, 8)
     for string in LOOK.town_lights:
         for x, y, c in string:
             if base[y][x] == LOOK.near_building:   # not behind the window frame or the desk

@@ -63,6 +63,11 @@ export interface ChristmasMeta {
   };
   /** The illuminations outside: one string per lit building, in the order it lights up. */
   readonly townLights: readonly (readonly Bulb[])[];
+  /** Marshmallows floating in the cocoa mug, clipped to the cocoa surface. */
+  readonly cocoaMarshmallows: {
+    readonly surfaceY: number;
+    readonly items: readonly { readonly x: number; readonly w: number; readonly h: number }[];
+  };
 }
 
 export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
@@ -81,7 +86,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     return !!pair && isPaletteIndex(pair.lit) && isPaletteIndex(pair.dim);
   };
 
-  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox } = meta;
+  const { bulbs, bulbDimColors, snowGlobe, candleFlame, townLights, musicBox, cocoaMarshmallows } = meta;
   if (!Array.isArray(bulbs) || !bulbs.every(isBulb)) fail("bulbs must be a list of {x, y, color}");
   const isBulbString = (value: unknown): value is Bulb[] => Array.isArray(value) && value.every(isBulb);
   if (!Array.isArray(townLights) || !townLights.every(isBulbString)) {
@@ -106,6 +111,28 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
   const flame = candleFlame as Partial<Record<"x" | "y", unknown>> | null;
   if (!flame || !Number.isInteger(flame.x) || !Number.isInteger(flame.y)) fail("candleFlame must be {x, y}");
 
+  const cocoa = cocoaMarshmallows as Partial<Record<"surfaceY" | "items", unknown>> | null;
+  const isMarshmallow = (value: unknown): value is { x: number; w: number; h: number } => {
+    const item = value as Partial<Record<"x" | "w" | "h", unknown>> | null;
+    return (
+      !!item &&
+      Number.isInteger(item.x) &&
+      Number.isInteger(item.w) &&
+      (item.w as number) > 0 &&
+      Number.isInteger(item.h) &&
+      (item.h as number) > 0
+    );
+  };
+  if (
+    !cocoa ||
+    !Number.isInteger(cocoa.surfaceY) ||
+    !Array.isArray(cocoa.items) ||
+    cocoa.items.length === 0 ||
+    !cocoa.items.every(isMarshmallow)
+  ) {
+    fail("cocoaMarshmallows must be {surfaceY, items: [{x, w, h}, ...]}");
+  }
+
   return {
     snowGlobe: { center: { x, y }, radius, groundY },
     candleFlame: flame as Point,
@@ -113,5 +140,6 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
     musicBox: box as ChristmasMeta["musicBox"],
     bulbs: bulbs as Bulb[],
     bulbDimColors: new Map((bulbDimColors as { lit: PaletteIndex; dim: PaletteIndex }[]).map(({ lit, dim }) => [lit, dim])),
+    cocoaMarshmallows: cocoa as ChristmasMeta["cocoaMarshmallows"],
   };
 }
