@@ -135,6 +135,7 @@ class Christmas(room.Look):
         return {
             "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
             "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
+            "mug": rect_json(MUG_X - 11, DESK_Y - 21, MUG_X + 10, DESK_Y + 1),
             "candle": rect_json(CANDLE_X - 5, CANDLE_TOP_Y - 7, CANDLE_X + 6, DESK_Y + 1),
             # the box with its lid open, and the key
             "musicBox": rect_json(MUSIC_BOX_X - MUSIC_BOX_W // 2 - 1,
@@ -305,8 +306,31 @@ def draw_calendar_marks(px):
 
 
 def draw_cocoa(px):
-    """Two marshmallows floating in the mug, and a red band around it."""
-    px[DESK_Y - 13][MUG_X - 3] = px[DESK_Y - 13][MUG_X - 2] = 9
+    """Restore the mug's shading, add a red band, two marshmallows and a candy cane."""
+    # slot 7 was merged into 8, so put the right-side body shade and handle back in grey 6
+    rect(px, MUG_X + 3, DESK_Y - 13, MUG_X + 7, DESK_Y, 6)
+    rect(px, MUG_X - 6, DESK_Y - 13, MUG_X + 6, DESK_Y - 12, 10)  # cocoa surface
+    for yy in range(DESK_Y - 11, DESK_Y - 4):
+        px[yy][MUG_X + 9] = 6
+    px[DESK_Y - 11][MUG_X + 8] = 6
+    px[DESK_Y - 5][MUG_X + 8] = 6
+    # candy cane leaning out of the left side of the mug, striped red and white
+    cane = [
+        (MUG_X - 4, DESK_Y - 13, RED),
+        (MUG_X - 5, DESK_Y - 14, 9),
+        (MUG_X - 5, DESK_Y - 15, RED),
+        (MUG_X - 6, DESK_Y - 16, 9),
+        (MUG_X - 6, DESK_Y - 17, RED),
+        (MUG_X - 7, DESK_Y - 18, 9),
+        (MUG_X - 7, DESK_Y - 19, RED),
+        (MUG_X - 8, DESK_Y - 20, 9),
+        (MUG_X - 9, DESK_Y - 20, RED),
+        (MUG_X - 10, DESK_Y - 19, 9),
+        (MUG_X - 10, DESK_Y - 18, RED),
+    ]
+    for cx, cy, cc in cane:
+        px[cy][cx] = cc
+    px[DESK_Y - 13][MUG_X - 2] = 9
     px[DESK_Y - 13][MUG_X + 2] = 9
     rect(px, MUG_X - 7, DESK_Y - 8, MUG_X + 3, DESK_Y - 6, RED)
     rect(px, MUG_X + 3, DESK_Y - 8, MUG_X + 7, DESK_Y - 6, 10)
