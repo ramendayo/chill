@@ -195,7 +195,10 @@ function createRainyRoom({ id, look, calendarSwitchesTo }: RainyRoomOptions): Sc
           {
             id: "mug",
             area: requireRect(meta, "mug"),
-            onClick: () => steam.puff(),
+            onClick: () => {
+              steam.puff();
+              christmas?.onMugClick();
+            },
           },
           {
             id: "calendar",

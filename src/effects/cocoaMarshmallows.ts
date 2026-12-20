@@ -19,7 +19,19 @@ export interface CocoaMarshmallowsOptions {
   };
   /** Gentle idle bobbing period range per marshmallow. */
   readonly ambient: { readonly periodSeconds: { readonly min: number; readonly max: number } };
+  /** Damped dip-and-rebound triggered when the mug is clicked. */
+  readonly clickBounce: {
+    readonly amplitude: number;
+    readonly frequencyHz: number;
+    readonly decaySeconds: number;
+    readonly staggerSeconds: number;
+  };
   readonly seed: number;
+}
+
+export interface CocoaMarshmallows extends Effect {
+  /** Dips the marshmallows into the cocoa and lets them bounce back to rest. */
+  bob(): void;
 }
 
 interface MarshmallowState {
@@ -29,26 +41,43 @@ interface MarshmallowState {
 }
 
 /** Plump marshmallows peeking over a mug's rim, gently bobbing up and down in the cocoa. */
-export function createCocoaMarshmallows(options: CocoaMarshmallowsOptions): Effect {
-  const { surfaceY, colors, ambient } = options;
+export function createCocoaMarshmallows(options: CocoaMarshmallowsOptions): CocoaMarshmallows {
+  const { surfaceY, colors, ambient, clickBounce } = options;
   const random = new Random(options.seed);
   const marshmallows: MarshmallowState[] = options.items.map((item) => ({
     item,
     periodSeconds: random.float(ambient.periodSeconds.min, ambient.periodSeconds.max),
     phase: random.float(0, Math.PI * 2),
   }));
+  const maxBounceAge =
+    clickBounce.decaySeconds * 4 + clickBounce.staggerSeconds * Math.max(0, marshmallows.length - 1);
   let elapsedSeconds = 0;
+  let bobAge: number | undefined;
 
   return {
     update(step) {
       elapsedSeconds += step;
+      if (bobAge !== undefined) {
+        bobAge += step;
+        if (bobAge > maxBounceAge) bobAge = undefined;
+      }
     },
 
     draw(frame) {
-      for (const { item, periodSeconds, phase } of marshmallows) {
+      marshmallows.forEach(({ item, periodSeconds, phase }, index) => {
         const angle = (elapsedSeconds / periodSeconds) * Math.PI * 2 + phase;
         // Spend most of the cycle floating at 0, dipping slowly to +1 into the cocoa.
-        const dy = Math.sin(angle) > 0.55 ? 1 : 0;
+        let dy = Math.sin(angle) > 0.55 ? 1 : 0;
+        if (bobAge !== undefined) {
+          const t = bobAge - index * clickBounce.staggerSeconds;
+          if (t > 0) {
+            const bounce =
+              Math.sin(t * Math.PI * 2 * clickBounce.frequencyHz) *
+              Math.exp(-t / clickBounce.decaySeconds) *
+              clickBounce.amplitude;
+            dy = Math.round(bounce);
+          }
+        }
         const y0 = surfaceY - item.h + dy;
         for (let row = 0; row < item.h; row++) {
           const y = y0 + row;
@@ -58,7 +87,11 @@ export function createCocoaMarshmallows(options: CocoaMarshmallowsOptions): Effe
             frame.plot(item.x + dx, y, color);
           }
         }
-      }
+      });
+    },
+
+    bob() {
+      bobAge = 0;
     },
   };
 }

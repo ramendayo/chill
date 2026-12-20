@@ -26,6 +26,8 @@ export interface ChristmasDecor {
   readonly sounds: readonly Sound[];
   /** Told when the lamp is switched: with it off, the lights' glow takes over the room. */
   setLampOn(on: boolean): void;
+  /** Told when the cocoa mug is clicked, so the marshmallows bob along with the steam. */
+  onMugClick(): void;
 }
 
 export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
@@ -152,11 +154,13 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     seed: 37,
   });
 
-  // Two plump marshmallows peeking over the mug's rim beside the candy cane, gently bobbing.
+  // Two plump marshmallows peeking over the mug's rim beside the candy cane, gently bobbing
+  // and bouncing when the mug is clicked.
   const marshmallows = createCocoaMarshmallows({
     ...cocoaMarshmallows,
     colors: { top: 9, shade: 8 },
     ambient: { periodSeconds: { min: 3.2, max: 4.6 } },
+    clickBounce: { amplitude: 2.2, frequencyHz: 1.4, decaySeconds: 0.85, staggerSeconds: 0.09 },
     seed: 42,
   });
 
@@ -268,5 +272,6 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
     hotspots: [...lightHotspots, globeHotspot, candleHotspot, musicBoxHotspot, musicBoxKeyHotspot],
     sounds: [musicBox, bell, sleighBells],
     setLampOn: (on) => glow.setRoomDark(!on),
+    onMugClick: () => marshmallows.bob(),
   };
 }
