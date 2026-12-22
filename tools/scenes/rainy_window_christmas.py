@@ -141,7 +141,8 @@ class Christmas(room.Look):
         return {
             "tree": rect_json(TREE_X - 24, TREE_TOP_Y - 5, TREE_X + 24, 167),
             "garland": rect_json(WX0 - 4, WY0 - 4, WX1 + 4, WY0 + GARLAND_SAG + 5),
-            "mug": rect_json(MUG_X - 11, DESK_Y - 21, MUG_X + 10, DESK_Y + 1),
+            # out to the candy cane's hook, which reaches over the mug's left edge
+            "mug": rect_json(MUG_X - 12, DESK_Y - 23, MUG_X + 10, DESK_Y + 1),
             "candle": rect_json(CANDLE_X - 5, CANDLE_TOP_Y - 7, CANDLE_X + 6, DESK_Y + 1),
             # the box with its lid open, and the key
             "musicBox": rect_json(MUSIC_BOX_X - MUSIC_BOX_W // 2 - 1,
@@ -322,22 +323,29 @@ def draw_cocoa(px):
         px[yy][MUG_X + 9] = 6
     px[DESK_Y - 11][MUG_X + 8] = 6
     px[DESK_Y - 5][MUG_X + 8] = 6
-    # candy cane leaning out of the left side of the mug, striped red and white
+    # Candy cane standing in the cocoa at the left, its hook over the mug's left edge. Two
+    # pixels thick with stripes two pixels wide running diagonally: at one pixel with
+    # colours alternating pixel by pixel it read as a dotted line, not a cane.
     cane = [
-        (MUG_X - 4, DESK_Y - 13, RED),
-        (MUG_X - 5, DESK_Y - 14, 9),
-        (MUG_X - 5, DESK_Y - 15, RED),
-        (MUG_X - 6, DESK_Y - 16, 9),
-        (MUG_X - 6, DESK_Y - 17, RED),
-        (MUG_X - 7, DESK_Y - 18, 9),
-        (MUG_X - 7, DESK_Y - 19, RED),
-        (MUG_X - 8, DESK_Y - 20, 9),
-        (MUG_X - 9, DESK_Y - 20, RED),
-        (MUG_X - 10, DESK_Y - 19, 9),
-        (MUG_X - 10, DESK_Y - 18, RED),
+        "..XXX...",
+        ".XXXXX..",
+        "XX...XX.",
+        "XX...XX.",
+        ".....XX.",
+        ".....XX.",
+        ".....XX.",
+        "......XX",
+        "......XX",
+        "......XX",
+        "......XX",
     ]
-    for cx, cy, cc in cane:
-        px[cy][cx] = cc
+    cane_x0, cane_bottom = MUG_X - 12, DESK_Y - 13  # its foot sinks into the cocoa surface
+    for row, line in enumerate(cane):
+        cy = cane_bottom - (len(cane) - 1) + row
+        for col, mark in enumerate(line):
+            if mark == "X":
+                cx = cane_x0 + col
+                px[cy][cx] = RED if (cx - cy) // 2 % 2 == 0 else 9
     rect(px, MUG_X - 7, DESK_Y - 8, MUG_X + 3, DESK_Y - 6, RED)
     rect(px, MUG_X + 3, DESK_Y - 8, MUG_X + 7, DESK_Y - 6, 10)
 
