@@ -107,7 +107,11 @@ export function createAudioOutput(options: AudioOutputOptions): AudioOutput {
     const { context, master } = graph;
     clearTimeout(suspendTimer);
     if (shouldPlay()) {
-      context.resume().catch((error: unknown) => console.warn("Could not resume audio", error));
+      context.resume().then(() => {
+        // Switched off (or the tab hidden) before the context got going: it was not running
+        // yet, so the branch below had nothing to stop. Now it is, and would play on.
+        if (!shouldPlay()) sync();
+      }).catch((error: unknown) => console.warn("Could not resume audio", error));
       fadeTo(master, context, 1);
     } else if (context.state === "running") {
       fadeTo(master, context, 0);
