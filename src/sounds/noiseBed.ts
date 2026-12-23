@@ -2,6 +2,7 @@ import { Random } from "../engine/random";
 import type { Sound } from "../engine/types";
 import { brownNoise, createLoopingNoise, grainNoise, pinkNoise, type NoiseGenerator } from "./noise";
 
+/** A layer whose `gain` is 0 is left out altogether. */
 export interface NoiseBedOptions {
   /** Brown noise below `cutoffHz`: the low "rumble" (rain on everything outside, a fire's roar). */
   readonly low: { readonly gain: number; readonly cutoffHz: number };
@@ -35,7 +36,7 @@ export interface NoiseBedOptions {
 const LOOP_SECONDS = { low: 7, mid: 9, high: 5, grains: 11 } as const;
 
 /**
- * A steady bed of sound: four filtered noise layers that swell together, softened above
+ * A steady bed of sound: up to four filtered noise layers that swell together, softened above
  * `muffleHz`. Tuned one way it is rain heard through a window, another way the roar of a fire.
  */
 export function createNoiseBed(options: NoiseBedOptions): Sound {
@@ -63,6 +64,8 @@ export function createNoiseBed(options: NoiseBedOptions): Sound {
         gain: number,
         q?: number,
       ): void => {
+        // Its looping buffer would take megabytes and be filtered all the time, unheard.
+        if (gain <= 0) return;
         const source = context.createBufferSource();
         source.buffer = createLoopingNoise(context, seconds, noise, random);
         source.loop = true;
