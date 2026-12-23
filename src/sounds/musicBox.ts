@@ -141,8 +141,8 @@ export function createMusicBoxPlayer(options: MusicBoxPlayerOptions): MusicBoxPl
 
 export interface MusicBoxOptions {
   readonly gain: number;
-  /** Decides which song plays, when and how fast, and whether it keeps going. */
-  readonly player: Pick<MusicBoxPlayer, "playback" | "looping">;
+  /** Decides which song plays, when and how fast. */
+  readonly player: Pick<MusicBoxPlayer, "playback">;
   /** The small "カチッ" of the cylinder changing when the song is switched part-way. */
   readonly switchClick: MechanismTick;
   /**
@@ -169,15 +169,18 @@ export interface MechanismTick {
   readonly ringSeconds: number;
 }
 
+export interface MusicBox extends Sound {
+  /** The key's own sound: being wound up, or let go. */
+  turnKey(wound: boolean): void;
+}
+
 /**
  * The sound of a wind-up music box, playing whenever its player says. Each note is a few
  * sines with a sharp pluck and a long fade, like a steel tine.
  */
-export function createMusicBox(options: MusicBoxOptions): Sound {
+export function createMusicBox(options: MusicBoxOptions): MusicBox {
   const { player, partials, ringSecondsAtA5, switchClick, winding } = options;
   let graph: { context: BaseAudioContext; bus: GainNode } | undefined;
-  /** Whether it was looping last time round, to hear the key being wound or let go. */
-  let wasLooping = false;
 
   const tick = (context: BaseAudioContext, output: AudioNode, sound: MechanismTick, at: number): void => {
     playStruckTone(context, output, {
@@ -209,17 +212,10 @@ export function createMusicBox(options: MusicBoxOptions): Sound {
       panner.pan.value = options.pan;
       bus.connect(muffle).connect(panner).connect(output);
       graph = { context, bus };
-      // Sound switched on while already looping: the winding happened unheard.
-      wasLooping = player.looping;
     },
 
     update(_stepSeconds, audioTime) {
       if (!graph) return;
-      if (player.looping !== wasLooping) {
-        wasLooping = player.looping;
-        const ticks = wasLooping ? winding.ticks : 1;
-        for (let i = 0; i < ticks; i++) tick(graph.context, graph.bus, winding, audioTime + 0.01 + i * winding.spacingSeconds);
-      }
       const playback = player.playback;
       if (!playback) return;
       const firstNoteAt = audioTime - playback.tuneSeconds;
@@ -256,6 +252,14 @@ export function createMusicBox(options: MusicBoxOptions): Sound {
       // out by now, so cutting them off is not heard.
       graph?.bus.disconnect();
       graph = undefined;
+    },
+
+    turnKey(wound) {
+      // Nothing while sound is off, as with the bell: the ticks would be held and heard late.
+      if (!graph || graph.context.state !== "running") return;
+      const at = graph.context.currentTime + 0.01;
+      const ticks = wound ? winding.ticks : 1;
+      for (let i = 0; i < ticks; i++) tick(graph.context, graph.bus, winding, at + i * winding.spacingSeconds);
     },
   };
 }

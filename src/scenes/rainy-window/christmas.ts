@@ -262,7 +262,10 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   const musicBoxKeyHotspot = {
     id: "musicBoxKey",
     area: requireRect(meta, "musicBoxKey"),
-    onClick: () => musicBoxPlayer.setLooping(!musicBoxPlayer.looping),
+    onClick: () => {
+      musicBoxPlayer.setLooping(!musicBoxPlayer.looping);
+      musicBox.turnKey(musicBoxPlayer.looping);
+    },
   };
 
   return {
