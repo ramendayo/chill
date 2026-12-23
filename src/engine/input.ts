@@ -5,10 +5,11 @@ export interface PointerHandlers {
   onMove(point: Point | null): void;
   onPress(point: Point): void;
   /**
-   * Pointer released over the canvas. Starting audio is only allowed from certain events,
+   * Pointer released; `null` when it is outside the canvas, so that a press which started
+   * on the canvas always ends. Starting audio is only allowed from certain events,
    * and on touch screens some browsers accept the release but not the press.
    */
-  onRelease(point: Point): void;
+  onRelease(point: Point | null): void;
 }
 
 /**
@@ -57,20 +58,18 @@ export function attachPointerInput(canvas: HTMLCanvasElement, handlers: PointerH
     if (event.button !== 0) {
       return;
     }
-    const point = toInternalPoint(event.clientX, event.clientY, canvas);
-    if (point) {
-      handlers.onRelease(point);
-    }
+    handlers.onRelease(toInternalPoint(event.clientX, event.clientY, canvas));
   };
 
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerleave", leave);
   canvas.addEventListener("pointerdown", press);
-  canvas.addEventListener("pointerup", release);
+  // On the window: the canvas is not told when a mouse pressed on it is released elsewhere.
+  window.addEventListener("pointerup", release);
   return () => {
     canvas.removeEventListener("pointermove", move);
     canvas.removeEventListener("pointerleave", leave);
     canvas.removeEventListener("pointerdown", press);
-    canvas.removeEventListener("pointerup", release);
+    window.removeEventListener("pointerup", release);
   };
 }

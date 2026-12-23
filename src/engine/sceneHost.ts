@@ -28,7 +28,8 @@ export interface SceneHost {
   /** See `Stage.hover`. Always false during a switch. */
   hover(point: Point | null): boolean;
   press(point: Point): void;
-  release(point: Point): void;
+  /** See `Stage.release`. */
+  release(point: Point | null): void;
   /** Ignored while a switch is in progress, so rapid clicks do not pile up. */
   next(): void;
   previous(): void;
@@ -141,7 +142,8 @@ export function createSceneHost(options: SceneHostOptions): SceneHost {
       if (phase.kind === "showing") stage.press(point);
     },
     release(point) {
-      if (phase.kind === "showing") stage.release(point);
+      // During a switch the press still has to end, in case loading fails and this stage stays.
+      stage.release(phase.kind === "showing" ? point : null);
     },
     next: () => switchBy(1),
     previous: () => switchBy(-1),

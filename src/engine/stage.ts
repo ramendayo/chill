@@ -34,7 +34,8 @@ export interface Stage {
    */
   hover(point: Point | null): boolean;
   press(point: Point): void;
-  release(point: Point): void;
+  /** Ends the press; `null` when the pointer was released outside the canvas. */
+  release(point: Point | null): void;
 }
 
 export function createStage(scene: SceneRuntime, options: StageOptions): Stage {
@@ -79,7 +80,7 @@ export function createStage(scene: SceneRuntime, options: StageOptions): Stage {
       if (!pressed) scene.click(point, { switchScene: options.switchScene });
     },
     release(point) {
-      if (pressed && overlay.buttonAt(point) === pressed) pressed.onClick();
+      if (pressed && point && overlay.buttonAt(point) === pressed) pressed.onClick();
       pressed = undefined;
     },
   };
