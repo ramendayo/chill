@@ -4,6 +4,13 @@ import type { MusicBoxSong } from "./musicBoxSong";
 import { LOOKAHEAD_SECONDS } from "./randomEvents";
 import { playStruckTone, type SinePartial } from "./struckTone";
 
+/**
+ * How far the notes may be off the player before they are moved back in line with it. Above
+ * the quarter second the loop catches up in one frame (`MAX_FRAME_SECONDS` in loop.ts): those
+ * steps all see the same audio time, so the two look that far apart without being so.
+ */
+const MAX_DRIFT_SECONDS = 0.3;
+
 /** One plucked tine, timed in beats from the start of the tune. */
 export interface MusicBoxNote {
   /** MIDI note number (60 = middle C). */
@@ -215,15 +222,22 @@ export function createMusicBox(options: MusicBoxOptions): Sound {
       }
       const playback = player.playback;
       if (!playback) return;
+      const firstNoteAt = audioTime - playback.tuneSeconds;
       if (scheduling?.id !== playback.id) {
-        // Pinned to audio time once, when first seen: a play-through that started while
-        // sound was off is joined where it has got to.
-        scheduling = { id: playback.id, firstNoteAt: audioTime - playback.tuneSeconds };
+        // Pinned to audio time when first seen, not every step, so the notes keep the audio
+        // clock's steady beat: a play-through that started while sound was off is joined
+        // where it has got to.
+        scheduling = { id: playback.id, firstNoteAt };
         nextNoteIndex = 0;
         // Only for a switch heard as it happens, not one joined later on.
         if (playback.switched && audioTime - scheduling.firstNoteAt < 0) {
           tick(graph.context, graph.bus, switchClick, audioTime + 0.01);
         }
+      } else if (Math.abs(firstNoteAt - scheduling.firstNoteAt) > MAX_DRIFT_SECONDS) {
+        // The player went on while sound was off and the audio clock stood still: join it
+        // where it has got to. `nextNoteIndex` stays, as the notes before it are already
+        // scheduled and would sound twice.
+        scheduling.firstNoteAt = firstNoteAt;
       }
       // A song's notes are in start order (arrangeForMusicBox), so one index walks them.
       const notes = playback.song.tune;
