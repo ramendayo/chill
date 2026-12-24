@@ -2,6 +2,7 @@ export interface LoopOptions {
   /** Simulation step in seconds. `update` always receives exactly this value. */
   readonly stepSeconds: number;
   update(stepSeconds: number): void;
+  /** Called once at the start, then only after `update` has run. */
   render(): void;
 }
 
@@ -24,6 +25,9 @@ export function startLoop(options: LoopOptions): LoopHandle {
   let accumulator = 0;
   let previousTime: number | undefined;
   let frameRequest = 0;
+  // Nothing changes between steps, so on a faster monitor the frames without one would
+  // only draw the same picture again.
+  let needsRender = true;
 
   const frame = (timeMs: number): void => {
     const elapsed = previousTime === undefined ? 0 : (timeMs - previousTime) / 1000;
@@ -33,8 +37,12 @@ export function startLoop(options: LoopOptions): LoopHandle {
     while (accumulator >= stepSeconds) {
       update(stepSeconds);
       accumulator -= stepSeconds;
+      needsRender = true;
     }
-    render();
+    if (needsRender) {
+      render();
+      needsRender = false;
+    }
     frameRequest = requestAnimationFrame(frame);
   };
 
