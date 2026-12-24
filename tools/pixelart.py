@@ -64,8 +64,19 @@ def to_layer_image(px, palette):
     return img
 
 
+def check_palette(palette):
+    """Stops if two slots share a colour. The web version tells slots apart by the colour of
+    a pixel (`Palette.indexOf` in src/engine/palette.ts), so it would mix the two up."""
+    slots = {}
+    for slot, color in enumerate(palette):
+        if color in slots:
+            raise ValueError(f"palette slots {slots[color]} and {slot} are both #%02x%02x%02x" % color)
+        slots[color] = slot
+
+
 def write_scene(out_dir, palette, layers, meta):
     """Writes each layer as `<name>.png` and `meta` as scene.json into out_dir."""
+    check_palette(palette)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, px in layers.items():
         to_layer_image(px, palette).save(out_dir / f"{name}.png", optimize=True)
