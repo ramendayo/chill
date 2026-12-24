@@ -1,6 +1,6 @@
 import type { PixelImage } from "./framebuffer";
 import { TRANSPARENT, type Palette } from "./palette";
-import type { Point, Rect, SceneMeta } from "./types";
+import type { PaletteIndex, Point, Rect, SceneMeta } from "./types";
 
 /** Loads a layer PNG and checks it only uses palette colours with fully on/off alpha. */
 export async function loadPixelImage(url: string, palette: Palette): Promise<PixelImage> {
@@ -88,6 +88,12 @@ export function isPoint(value: unknown): value is Point {
 
 export function isRect(value: unknown): value is Rect {
   return isRecord(value) && isPoint(value) && isInteger(value["w"]) && isInteger(value["h"]);
+}
+
+/** Makes the check for "is a slot of this scene's palette", for the fields only one scene reads. */
+export function paletteIndexCheck(meta: SceneMeta): (value: unknown) => value is PaletteIndex {
+  const size = meta.palette.length;
+  return (value): value is PaletteIndex => isInteger(value) && value >= 0 && value < size;
 }
 
 /** A named rect from scene.json; throws with a clear message if the export is missing it. */

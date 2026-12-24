@@ -1,4 +1,4 @@
-import { isRect } from "../../engine/assets";
+import { isRect, paletteIndexCheck } from "../../engine/assets";
 import type { PaletteIndex, Point, Rect, SceneMeta } from "../../engine/types";
 import type { Bulb } from "../../effects/stringLights";
 import type { WindowLight } from "../../effects/windowLights";
@@ -21,9 +21,7 @@ export function readRainyWindowMeta(meta: SceneMeta): RainyWindowMeta {
   const fail = (what: string): never => {
     throw new Error(`rainy-window scene.json: ${what}; re-run tools/scene.py export`);
   };
-  const paletteSize = meta.palette.length;
-  const isPaletteIndex = (value: unknown): value is PaletteIndex =>
-    Number.isInteger(value) && (value as number) >= 0 && (value as number) < paletteSize;
+  const isPaletteIndex = paletteIndexCheck(meta);
   const isWindowLight = (value: unknown): value is WindowLight =>
     isRect(value) && isPaletteIndex((value as Rect & { readonly color?: unknown }).color);
 
@@ -74,9 +72,7 @@ export function readChristmasMeta(meta: SceneMeta): ChristmasMeta {
   const fail = (what: string): never => {
     throw new Error(`rainy-window-christmas scene.json: ${what}; re-run tools/scene.py export`);
   };
-  const paletteSize = meta.palette.length;
-  const isPaletteIndex = (value: unknown): value is PaletteIndex =>
-    Number.isInteger(value) && (value as number) >= 0 && (value as number) < paletteSize;
+  const isPaletteIndex = paletteIndexCheck(meta);
   const isBulb = (value: unknown): value is Bulb => {
     const bulb = value as Partial<Record<"x" | "y" | "color", unknown>> | null;
     return !!bulb && Number.isInteger(bulb.x) && Number.isInteger(bulb.y) && isPaletteIndex(bulb.color);

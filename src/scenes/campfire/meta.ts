@@ -1,4 +1,4 @@
-import { isPoint } from "../../engine/assets";
+import { isPoint, paletteIndexCheck } from "../../engine/assets";
 import type { PaletteIndex, SceneMeta } from "../../engine/types";
 import type { Star } from "../../effects/twinklingStars";
 
@@ -12,9 +12,7 @@ export function readCampfireMeta(meta: SceneMeta): CampfireMeta {
   const fail = (what: string): never => {
     throw new Error(`campfire scene.json: ${what}; re-run tools/scene.py export campfire`);
   };
-  const paletteSize = meta.palette.length;
-  const isPaletteIndex = (value: unknown): value is PaletteIndex =>
-    Number.isInteger(value) && (value as number) >= 0 && (value as number) < paletteSize;
+  const isPaletteIndex = paletteIndexCheck(meta);
   const isStar = (value: unknown): value is Star =>
     isPoint(value) && isPaletteIndex((value as Star & { readonly color?: unknown }).color);
 
