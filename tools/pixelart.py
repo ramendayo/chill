@@ -45,6 +45,24 @@ def rect_json(x0, y0, x1, y1):
     return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
 
 
+def split_by_light(on, off):
+    """Splits a picture drawn with a light on and off: pixels the light does not change go to
+    the shared layer, the rest to glow_on / glow_off.
+
+    The glow layers therefore fill exactly the holes in the shared layer, so the web version
+    can crossfade between them per pixel (Bayer dither) without any alpha blending.
+    """
+    shared, glow_on, glow_off = (canvas() for _ in range(3))
+    for y in range(H):
+        for x in range(W):
+            if on[y][x] == off[y][x]:
+                shared[y][x] = on[y][x]
+            else:
+                glow_on[y][x] = on[y][x]
+                glow_off[y][x] = off[y][x]
+    return shared, glow_on, glow_off
+
+
 def hex_palette(palette):
     """RGB tuples -> the "#rrggbb" strings scene.json uses."""
     return ["#%02x%02x%02x" % c for c in palette]

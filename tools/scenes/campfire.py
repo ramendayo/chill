@@ -3,7 +3,7 @@ import math
 import random
 
 from pixelart import (
-    ASSETS_DIR, H, W, canvas, dither, hex_palette, rect_json, to_image,
+    ASSETS_DIR, H, W, canvas, dither, hex_palette, rect_json, split_by_light, to_image,
     write_preview, write_scene,
 )
 
@@ -383,19 +383,6 @@ def make_stars(rng, sky_px):
             # the stars after it where they are.
             stars.setdefault((x, y), 5 if rng.random() < 0.25 else 4)
     return [(x, y, c) for (x, y), c in stars.items()]
-
-
-def split_by_light(on, off):
-    """Pixels the firelight does not change go to base; the rest to glow_on / glow_off."""
-    base, glow_on, glow_off = (canvas() for _ in range(3))
-    for y in range(H):
-        for x in range(W):
-            if on[y][x] == off[y][x]:
-                base[y][x] = on[y][x]
-            else:
-                glow_on[y][x] = on[y][x]
-                glow_off[y][x] = off[y][x]
-    return base, glow_on, glow_off
 
 
 # ---------------------------------------------------------------------------

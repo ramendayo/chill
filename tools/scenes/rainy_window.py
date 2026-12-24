@@ -3,8 +3,8 @@ import math
 import random
 
 from pixelart import (
-    ASSETS_DIR, H, TRANSPARENT, W, canvas, dither, hex_palette, rect, rect_json, to_image,
-    write_preview, write_scene,
+    ASSETS_DIR, H, TRANSPARENT, W, canvas, dither, hex_palette, rect, rect_json,
+    split_by_light, to_image, write_preview, write_scene,
 )
 
 ID = "rainy-window"
@@ -542,23 +542,6 @@ def room_layer(sky, lamp_on, look=PLAIN):
     return px
 
 
-def split_by_lamp(on, off):
-    """Pixels shared by both lamp states go to the room; the rest go to glow_on / glow_off.
-
-    The glow layers therefore fill exactly the holes in room.png, so the web version can
-    crossfade between them per pixel (Bayer dither) without any alpha blending.
-    """
-    room, glow_on, glow_off = (canvas() for _ in range(3))
-    for y in range(H):
-        for x in range(W):
-            if on[y][x] == off[y][x]:
-                room[y][x] = on[y][x]
-            else:
-                glow_on[y][x] = on[y][x]
-                glow_off[y][x] = off[y][x]
-    return room, glow_on, glow_off
-
-
 def glass_panes():
     """The four glass panes between frame, mullions and their shadow lines.
 
@@ -615,7 +598,7 @@ def export(out_dir, palette=PAL, look=PLAIN):
     for x, y, _ in lit:
         outside[y][x] = outside[y][x + 1] = look.near_building
 
-    room, glow_on, glow_off = split_by_lamp(room_layer(sky, True, look), room_layer(sky, False, look))
+    room, glow_on, glow_off = split_by_light(room_layer(sky, True, look), room_layer(sky, False, look))
 
     layers = {"outside": outside, "room": room, "glow_on": glow_on, "glow_off": glow_off}
     write_scene(out_dir, palette, layers, scene_meta(lit, palette, look))
