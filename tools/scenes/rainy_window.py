@@ -80,6 +80,9 @@ class Look:
     far_building, near_building = 5, 4
     # Snow on the roofs: (far roof, near roof's top row, near roof's second row), or None.
     snow_caps = None
+    # The end of the mug's steam and the pull chain's shading (LOOK_COLORS in the web version's
+    # src/scenes/rainy-window/index.ts). Both are only drawn in previews.
+    faint = 7
 
     def decorate_room(self, px):
         """Draws over the finished room (both lamp states, so it ends up in room.png)."""
@@ -425,11 +428,11 @@ def draw_shelf(px):
             rect(px, bx, SHELF_Y + 3 + i, bx + 2 - (i // 3), SHELF_Y + 4 + i, 4)
 
 
-def draw_pull_chain(px, lamp_on):
+def draw_pull_chain(px, lamp_on, look=PLAIN):
     """The lamp's pull chain at rest. Preview only: the web version draws (and swings) it
     itself from the "pullChainTop" / "pullChainKnob" points, so it is not in the layers."""
     # alternating shades read as beads; lit from above when the lamp is on
-    link, link_dark, knob = (8, 7, 13) if lamp_on else (6, 5, 11)
+    link, link_dark, knob = (8, look.faint, 13) if lamp_on else (6, 5, 11)
     for yy in range(PULL_TOP_Y, PULL_KNOB_Y):
         px[yy][PULL_X] = link if yy % 2 else link_dark
     rect(px, PULL_X, PULL_KNOB_Y, PULL_X + 2, PULL_KNOB_Y + 3, knob)
@@ -443,9 +446,8 @@ def build_static(rng, lamp_on=True, look=PLAIN):
     for (x, y), c in sky.items():
         px[y][x] = c
     draw_room(px, lamp_on)
-    # before decorating, so a look that recolours the room recolours the chain with it
-    draw_pull_chain(px, lamp_on)
     look.decorate_room(px)
+    draw_pull_chain(px, lamp_on, look)
     return px, sky, lit
 
 
@@ -461,6 +463,16 @@ def plant_leaves(px, frame):
                 px[y][x] = 15
                 if i % 3 == 0 and 0 < i < length - 2:
                     px[y][x + side if side else x + 1] = 16 if t > 0.3 else 15
+
+
+def mug_steam(px, frame, look=PLAIN):
+    for s in range(2):
+        for i in range(14):
+            phase = (i + frame * 0.5 + s * 7) % 14
+            y = DESK_Y - 16 - int(phase * 1.6)
+            x = MUG_X - 2 + s * 4 + int(math.sin((phase + frame * 0.2 + s * 3) * 0.6) * 2)
+            if (i + s) % 2 == 0 and phase < 12:
+                px[y][x] = 9 if phase < 5 else (8 if phase < 9 else look.faint)
 
 
 def render_frame(base, sky, lit, frame, rng_seed=7):
@@ -512,15 +524,7 @@ def render_frame(base, sky, lit, frame, rng_seed=7):
         if px[y][x] in (5, 6):
             px[y][x] = 7
 
-    # steam from mug
-    for s in range(2):
-        for i in range(14):
-            phase = (i + frame * 0.5 + s * 7) % 14
-            y = DESK_Y - 16 - int(phase * 1.6)
-            x = MUG_X - 2 + s * 4 + int(math.sin((phase + frame * 0.2 + s * 3) * 0.6) * 2)
-            if (i + s) % 2 == 0 and phase < 12:
-                px[y][x] = 9 if phase < 5 else (8 if phase < 9 else 7)
-
+    mug_steam(px, frame)
     plant_leaves(px, frame)
     return px
 

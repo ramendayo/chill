@@ -11,7 +11,7 @@ slot 7: the room hardly uses that grey, so here it is merged into 8 and becomes 
 import math
 import random
 
-from pixelart import ASSETS_DIR, dither, rect, rect_json, to_image, write_preview
+from pixelart import ASSETS_DIR, TRANSPARENT, dither, rect, rect_json, to_image, write_preview
 from scenes import rainy_window as room
 from scenes.rainy_window import (
     CAL_X0, CAL_Y0, CAL_X1, GX0, GX1, GY0, GY1, MUG_X, DESK_Y, SHELF_X0, SHELF_X1, SHELF_Y, WX0, WX1,
@@ -94,6 +94,7 @@ class Christmas(room.Look):
     sky_top, sky_horizon = 1, 3
     far_building, near_building = 2, 1
     snow_caps = (4, 8, 5)
+    faint = 6  # slot 7 is red here
 
     def __init__(self):
         self.bulbs = []  # (x, y, colour), filled in while decorating
@@ -505,9 +506,35 @@ def export(out_dir):
     room.export(out_dir, PAL, LOOK)
 
 
+def preview_sill_snow(px, sky):
+    """The snow already on the sill outside when the scene opens (the `pile` of the web
+    version's src/effects/snow.ts), wherever the room does not hide it."""
+    in_front = room.room_layer(sky, True, LOOK)
+    for x in range(GX0, GX1):
+        column = x - GX0
+        height = round(2 * (0.75 + 0.15 * math.sin(column * 0.09) + 0.1 * math.sin(column * 0.31)))
+        for k in range(height):
+            y = GY1 - 1 - k
+            if in_front[y][x] is TRANSPARENT:
+                px[y][x] = 9 if k == height - 1 else 8
+
+
+def preview_candle_flame(px):
+    """The flame standing upright with its light on the wall (src/effects/candleFlame.ts)."""
+    base_y, radius = CANDLE_TOP_Y - 2, 7
+    lighten = {1: 2, 2: 3, 3: 4, 10: 11, 11: 12}
+    for y in range(base_y - radius, base_y + radius + 1):
+        for x in range(CANDLE_X - radius, CANDLE_X + radius + 1):
+            closeness = 1 - math.hypot(x - CANDLE_X, (y - base_y) * 0.8) / radius
+            if closeness > 0 and dither(x, y, closeness * 0.6):
+                px[y][x] = lighten.get(px[y][x], px[y][x])
+    for k in range(4):
+        px[base_y - k][CANDLE_X] = 13 if k == 3 else 14
+
+
 def preview(out_dir):
     """A still with the bulbs lit and some snow, as the web version draws them."""
-    base, _, _ = room.build_static(random.Random(room.STATIC_SEED), look=LOOK)
+    base, sky, _ = room.build_static(random.Random(room.STATIC_SEED), look=LOOK)
     rng = random.Random(3)
     for _ in range(90):
         x, y = rng.randint(GX0, GX1 - 1), rng.randint(GY0, GY1 - 1)
@@ -531,4 +558,8 @@ def preview(out_dir):
         for x, y, c in string:
             if base[y][x] == LOOK.near_building:   # not behind the window frame or the desk
                 base[y][x] = c
+    preview_sill_snow(base, sky)
+    preview_candle_flame(base)
+    room.mug_steam(base, 0, LOOK)
+    room.plant_leaves(base, 0)
     write_preview(out_dir, "rainy_window_christmas", [to_image(base, PAL)], frame_ms=90)
