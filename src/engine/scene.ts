@@ -45,12 +45,23 @@ export async function loadScene(definition: SceneDefinition, baseUrl: string): P
   const palette = new Palette(meta.palette);
   const setup = definition.setup(meta);
 
+  // Checked here because drawing a layer of the wrong size throws, which would stop the loop.
+  const loadLayerImage = async (file: string): Promise<PixelImage> => {
+    const url = assetUrl(file);
+    const picture = await loadPixelImage(url, palette);
+    const { w, h } = meta.size;
+    if (picture.width !== w || picture.height !== h) {
+      throw new Error(`${url} is ${picture.width}x${picture.height}, but scene.json says ${w}x${h}; re-run tools/scene.py export`);
+    }
+    return picture;
+  };
+
   // Each file is fetched once, even if several layers refer to it.
   const images = new Map<string, Promise<PixelImage>>();
   const image = (file: string): Promise<PixelImage> => {
     let pending = images.get(file);
     if (!pending) {
-      pending = loadPixelImage(assetUrl(file), palette);
+      pending = loadLayerImage(file);
       images.set(file, pending);
     }
     return pending;
