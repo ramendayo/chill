@@ -135,19 +135,15 @@ export function createSnow(options: SnowOptions): Effect {
         const x = Math.floor(wrap(flake.x + swayOffset(flake), area.w));
         const y = Math.floor(flake.y);
         for (let dy = 0; dy < flake.size; dy++) {
+          if (y + dy < 0) continue; // still waiting above the area
           for (let dx = 0; dx < flake.size; dx++) {
-            plotClipped(frame, area.x + wrap(x + dx, area.w), area.y + y + dy, flake.color);
+            frame.plot(area.x + wrap(x + dx, area.w), area.y + y + dy, flake.color);
           }
         }
       }
       if (pile) drawPile(frame, area, heights, pile);
     },
   };
-}
-
-function plotClipped(frame: FrameBuffer, x: number, y: number, color: PaletteIndex): void {
-  if (y < 0) return; // flakes waiting above the area
-  frame.plot(x, y, color);
 }
 
 function drawPile(frame: FrameBuffer, area: Rect, heights: Float64Array, pile: SnowPile): void {
