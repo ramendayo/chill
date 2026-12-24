@@ -96,7 +96,9 @@ export function createSnowGlobe(options: SnowGlobeOptions): SnowGlobe {
     draw(frame) {
       for (const flake of flakes) {
         if (flake.y >= groundY) continue;
-        frame.plot(Math.floor(flake.x), Math.floor(flake.y), flake.color);
+        // Rounded, as the centre is the middle of a pixel: rounding down would shift every
+        // flake up and left, onto the glass. Kept off the ground, which starts at groundY.
+        frame.plot(Math.round(flake.x), Math.min(Math.round(flake.y), groundY - 1), flake.color);
       }
     },
     shake() {
