@@ -4,7 +4,7 @@ import { attachPointerInput } from "./engine/input";
 import { startLoop } from "./engine/loop";
 import { loadScene } from "./engine/scene";
 import { createSceneHost, findScene } from "./engine/sceneHost";
-import type { SceneDefinition } from "./engine/types";
+import type { Point, SceneDefinition } from "./engine/types";
 import { scenes } from "./scenes";
 
 /** Simulation rate. Effects work in seconds, so this only sets how smooth motion is. */
@@ -46,9 +46,10 @@ async function main(): Promise<void> {
     onSceneShown: writeSceneToUrl,
   });
 
+  let pointer: Point | null = null;
   attachPointerInput(canvas, {
     onMove: (point) => {
-      canvas.style.cursor = host.hover(point) ? "pointer" : "";
+      pointer = point;
     },
     onPress: (point) => host.press(point),
     onRelease: (point) => host.release(point),
@@ -65,6 +66,9 @@ async function main(): Promise<void> {
     stepSeconds: STEP_SECONDS,
     update: (step) => {
       host.update(step);
+      // Every step rather than on each move: a scene switch changes what is under a pointer
+      // that stays still.
+      canvas.style.cursor = host.hover(pointer) ? "pointer" : "";
       audio.update(step);
     },
     render: () => host.render(context),
