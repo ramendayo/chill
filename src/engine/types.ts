@@ -12,6 +12,12 @@ export interface Rect {
   readonly h: number;
 }
 
+/** Bounds a value is picked between, usually at random. */
+export interface Range {
+  readonly min: number;
+  readonly max: number;
+}
+
 /** Index into the scene palette. */
 export type PaletteIndex = number;
 

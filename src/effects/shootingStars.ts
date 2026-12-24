@@ -1,6 +1,5 @@
 import { Random } from "../engine/random";
-import type { Effect, PaletteIndex, Rect } from "../engine/types";
-import type { Range } from "./risingParticles";
+import type { Effect, PaletteIndex, Range, Rect } from "../engine/types";
 
 export interface ShootingStarsOptions {
   /** Where a shooting star may start; its path runs on from there, down and to one side. */

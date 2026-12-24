@@ -1,11 +1,6 @@
 import { ditherOn } from "../engine/dither";
 import { Random } from "../engine/random";
-import type { Effect, PaletteIndex, Point } from "../engine/types";
-
-export interface Range {
-  readonly min: number;
-  readonly max: number;
-}
+import type { Effect, PaletteIndex, Point, Range } from "../engine/types";
 
 export interface RisingParticlesOptions {
   /** Where particles appear; each starts up to `spread` pixels to either side. */

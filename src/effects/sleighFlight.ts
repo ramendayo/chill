@@ -1,6 +1,5 @@
 import { Random } from "../engine/random";
-import type { Effect, PaletteIndex, Point } from "../engine/types";
-import type { Range } from "./risingParticles";
+import type { Effect, PaletteIndex, Point, Range } from "../engine/types";
 
 /**
  * The sleigh and its team as sprites facing right, laid out from the sleigh's top-left
