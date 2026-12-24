@@ -10,8 +10,12 @@ export interface BulbGlowOptions {
   /** Share of pixels lit right next to a bulb (0..1); it falls off to none at `radius`. */
   readonly strength: number;
   readonly lighten: LightenMap;
-  /** Areas the light never falls on, such as the window glass with the night outside. */
-  readonly exclude: readonly Rect[];
+  /**
+   * The window panes and what the light brightens there instead of `lighten`: only colours
+   * of things hanging in front of the glass, never one the night outside uses, as that is
+   * far beyond the light.
+   */
+  readonly window: { readonly panes: readonly Rect[]; readonly lighten: LightenMap };
   /** Time for the glow to come up when the room goes dark, and to fade when it is lit again. */
   readonly fadeSeconds: number;
 }
@@ -23,7 +27,7 @@ export interface BulbGlow extends Effect {
 
 /** The soft light fairy lights cast on the walls, floor and branches around them. */
 export function createBulbGlow(options: BulbGlowOptions): BulbGlow {
-  const { litBulbs, radius, strength, lighten, exclude, fadeSeconds } = options;
+  const { litBulbs, radius, strength, lighten, window, fadeSeconds } = options;
   let dark = false;
   /** 0 = no glow (lamp on), 1 = full glow (room dark). */
   let level = 0;
@@ -67,8 +71,8 @@ export function createBulbGlow(options: BulbGlowOptions): BulbGlow {
           const closeness = light[i]!;
           if (closeness <= 0) continue;
           light[i] = 0;
-          if (exclude.some((area) => containsPoint(area, { x, y }))) continue;
-          lightPixel(frame, x, y, closeness * strength * level, lighten);
+          const inWindow = window.panes.some((pane) => containsPoint(pane, { x, y }));
+          lightPixel(frame, x, y, closeness * strength * level, inWindow ? window.lighten : lighten);
         }
       }
     },

@@ -68,7 +68,8 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
       [15, 16],
     ]),
     // The sky and town outside share the wall's colours but are far beyond the room's light.
-    exclude: room.panes,
+    // Nothing out there is in the branches' green, so the garland and tree still catch it.
+    window: { panes: room.panes, lighten: new Map([[15, 16]]) },
     // As long as the lamp's own fade, so one light hands over to the other.
     fadeSeconds: 0.5,
   });
