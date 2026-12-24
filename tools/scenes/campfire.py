@@ -375,12 +375,14 @@ def draw_scene(lit, rng):
 
 
 def make_stars(rng, sky_px):
-    stars = []
+    stars = {}  # (x, y) -> colour
     while len(stars) < STAR_COUNT:
         x, y = rng.randint(2, W - 3), rng.randint(2, HORIZON_Y - 12)
         if sky_px[y][x] in SKY_COLORS and math.hypot(x - MOON_X, y - MOON_Y) > MOON_R + 6:
-            stars.append((x, y, 5 if rng.random() < 0.25 else 4))
-    return stars
+            # The colour is drawn even for a spot already taken, so that skipping it leaves
+            # the stars after it where they are.
+            stars.setdefault((x, y), 5 if rng.random() < 0.25 else 4)
+    return [(x, y, c) for (x, y), c in stars.items()]
 
 
 def split_by_light(on, off):
