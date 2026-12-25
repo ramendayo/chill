@@ -17,6 +17,13 @@ export interface LoopHandle {
 const MAX_FRAME_SECONDS = 0.25;
 
 /**
+ * How far frame times may be off the monitor's true rhythm: they wobble a little, and some
+ * browsers round them to whole milliseconds. Taken at face value, a 60 Hz frame would now
+ * and then come out just short of a step and the next one run two, which shows as a stutter.
+ */
+const FRAME_JITTER_SECONDS = 0.001;
+
+/**
  * `requestAnimationFrame` loop with a fixed simulation step, so motion speed does not
  * depend on the monitor's refresh rate (60 Hz, 120 Hz, ...).
  */
@@ -29,12 +36,32 @@ export function startLoop(options: LoopOptions): LoopHandle {
   // only draw the same picture again.
   let needsRender = true;
 
+  /** Real time that `steady` has left out so far (negative: added). */
+  let leftOut = 0;
+
+  /**
+   * Evens out a frame time close to a whole number of half steps (30, 60 and 120 Hz), so
+   * those monitors get the same number of steps every time. What that leaves out is made up
+   * for once it comes to a whole step, so motion still keeps real time on any monitor.
+   */
+  const steady = (seconds: number): number => {
+    const halfStep = stepSeconds / 2;
+    const nearest = Math.round(seconds / halfStep) * halfStep;
+    if (Math.abs(seconds - nearest) > FRAME_JITTER_SECONDS) return seconds;
+    leftOut += seconds - nearest;
+    if (Math.abs(leftOut) < stepSeconds) return nearest;
+    const madeUp = nearest + leftOut;
+    leftOut = 0;
+    return madeUp;
+  };
+
   const frame = (timeMs: number): void => {
     const elapsed = previousTime === undefined ? 0 : (timeMs - previousTime) / 1000;
     previousTime = timeMs;
-    accumulator += Math.min(elapsed, MAX_FRAME_SECONDS);
+    accumulator += steady(Math.min(elapsed, MAX_FRAME_SECONDS));
 
-    while (accumulator >= stepSeconds) {
+    // A step that is all but due runs now; the accumulator goes just below zero to make up for it.
+    while (accumulator >= stepSeconds - FRAME_JITTER_SECONDS) {
       update(stepSeconds);
       accumulator -= stepSeconds;
       needsRender = true;
