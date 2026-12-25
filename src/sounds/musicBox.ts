@@ -30,8 +30,6 @@ export interface MusicBoxPlayback {
   /** Seconds since the first note; negative while the box is still getting ready for it. */
   readonly tuneSeconds: number;
   readonly beatSeconds: number;
-  /** Whether it replaced another song part-way, rather than starting from quiet. */
-  readonly switched: boolean;
   /** Whether it follows straight on from the last song because the box is looping. */
   readonly continued: boolean;
 }
@@ -98,7 +96,6 @@ export function createMusicBoxPlayer(options: MusicBoxPlayerOptions): MusicBoxPl
       song,
       tuneSeconds: -leadIn,
       beatSeconds: song.beatSeconds * tempo,
-      switched: how === "switched",
       continued: how === "continued",
     };
     nextSongIndex = (nextSongIndex + 1) % songs.length;
@@ -170,6 +167,8 @@ export interface MechanismTick {
 }
 
 export interface MusicBox extends Sound {
+  /** The cylinder changing, when the song playing is switched for another. */
+  changeCylinder(): void;
   /** The key's own sound: being wound up, or let go. */
   turnKey(wound: boolean): void;
 }
@@ -190,6 +189,15 @@ export function createMusicBox(options: MusicBoxOptions): MusicBox {
       ringSeconds: sound.ringSeconds,
       partials: [{ ratio: 1, weight: 1, decayScale: 1 }, { ratio: 2.7, weight: 0.6, decayScale: 0.5 }],
     });
+  };
+  /**
+   * Sounds at once, for a click on the box. Nothing while sound is off, as with the bell: the
+   * ticks would be held and heard late.
+   */
+  const tickNow = (sound: MechanismTick, count = 1, spacingSeconds = 0): void => {
+    if (!graph || graph.context.state !== "running") return;
+    const at = graph.context.currentTime + 0.01;
+    for (let i = 0; i < count; i++) tick(graph.context, graph.bus, sound, at + i * spacingSeconds);
   };
   /** The play-through being scheduled, and its first note's time in audio time. */
   let scheduling: { id: number; firstNoteAt: number } | undefined;
@@ -225,10 +233,6 @@ export function createMusicBox(options: MusicBoxOptions): MusicBox {
         // where it has got to.
         scheduling = { id: playback.id, firstNoteAt };
         nextNoteIndex = 0;
-        // Only for a switch heard as it happens, not one joined later on.
-        if (playback.switched && audioTime - scheduling.firstNoteAt < 0) {
-          tick(graph.context, graph.bus, switchClick, audioTime + 0.01);
-        }
       } else if (Math.abs(firstNoteAt - scheduling.firstNoteAt) > MAX_DRIFT_SECONDS) {
         // The player went on while sound was off and the audio clock stood still: join it
         // where it has got to. `nextNoteIndex` stays, as the notes before it are already
@@ -254,12 +258,12 @@ export function createMusicBox(options: MusicBoxOptions): MusicBox {
       graph = undefined;
     },
 
+    changeCylinder() {
+      tickNow(switchClick);
+    },
+
     turnKey(wound) {
-      // Nothing while sound is off, as with the bell: the ticks would be held and heard late.
-      if (!graph || graph.context.state !== "running") return;
-      const at = graph.context.currentTime + 0.01;
-      const ticks = wound ? winding.ticks : 1;
-      for (let i = 0; i < ticks; i++) tick(graph.context, graph.bus, winding, at + i * winding.spacingSeconds);
+      tickNow(winding, wound ? winding.ticks : 1, winding.spacingSeconds);
     },
   };
 }

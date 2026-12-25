@@ -258,7 +258,15 @@ export function createChristmasDecor(meta: SceneMeta): ChristmasDecor {
   }));
   const globeHotspot = { id: "snowGlobe", area: requireRect(meta, "snowGlobe"), onClick: () => globe.shake() };
   const candleHotspot = { id: "candle", area: requireRect(meta, "candle"), onClick: () => candle.toggle() };
-  const musicBoxHotspot = { id: "musicBox", area: requireRect(meta, "musicBox"), onClick: () => musicBoxPlayer.playNext() };
+  const musicBoxHotspot = {
+    id: "musicBox",
+    area: requireRect(meta, "musicBox"),
+    onClick: () => {
+      const switching = musicBoxPlayer.playback !== undefined;
+      musicBoxPlayer.playNext();
+      if (switching) musicBox.changeCylinder();
+    },
+  };
   // Winding the key sets the box looping through the songs; another click lets it run down.
   const musicBoxKeyHotspot = {
     id: "musicBoxKey",
